@@ -2,11 +2,12 @@
   "name": "pj1-svg-editor",
   "version": "2.0.0",
   "private": true,
-  "description": "PJ1 Phase 1 TypeScript CLI SVG editor",
+  "description": "PJ1 Phase 2 Plugin-based TypeScript CLI SVG editor",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "cli": "tsc -p tsconfig.json && node dist/src/main.js",
-    "test": "tsc -p tsconfig.json && node --test \"dist/test/*.test.js\""
+    "test": "tsc -p tsconfig.json && node --test \"dist/test/*.test.js\" \"dist/plugins/*/test/*.test.js\"",
+    "metrics": "node scripts/generate-metrics.mjs"
   },
   "engines": { "node": ">=22" },
   "dependencies": { "saxes": "6.0.0" },

@@ -1,0 +1,16 @@
+{
+  "name": "@svgframe/plugin-builtin-shapes",
+  "version": "2.0.0",
+  "private": true,
+  "main": "../../dist/plugins/builtin-shapes/src/index.js",
+  "contributes": {
+    "shapes": [
+      "rect",
+      "circle",
+      "ellipse",
+      "line",
+      "text",
+      "g"
+    ]
+  }
+}

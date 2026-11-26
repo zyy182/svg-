@@ -1,6 +1,6 @@
-import { DocumentStore } from "../../src/application/DocumentStore";
-import type { Document } from "../../src/domain/Document";
-import { EditorError } from "../../src/domain/EditorError";
+import { DocumentStore } from "../../src/kernel/application/DocumentStore";
+import type { Document } from "../../src/kernel/domain/Document";
+import { EditorError } from "../../src/kernel/domain/EditorError";
 
 export class MemoryStore extends DocumentStore {
   private readonly files = new Map<string, Document>();

@@ -1,0 +1,849 @@
+{
+  "generatedFrom": {
+    "baselineTag": "final",
+    "baselineCommit": "cf9e8e1",
+    "currentCommit": "2a484f3"
+  },
+  "cli": {
+    "baseline": {
+      "byCategory": {
+        "内核": {
+          "files": 46,
+          "lines": 1261,
+          "nonEmptyLines": 1192,
+          "complexity": 558
+        },
+        "装配处": {
+          "files": 1,
+          "lines": 19,
+          "nonEmptyLines": 18,
+          "complexity": 10
+        },
+        "插件": {
+          "files": 0,
+          "lines": 0,
+          "nonEmptyLines": 0,
+          "complexity": 0
+        }
+      },
+      "total": {
+        "files": 47,
+        "lines": 1280,
+        "nonEmptyLines": 1210,
+        "complexity": 568
+      }
+    },
+    "current": {
+      "byCategory": {
+        "内核": {
+          "files": 51,
+          "lines": 2014,
+          "nonEmptyLines": 1807,
+          "complexity": 629
+        },
+        "装配处": {
+          "files": 6,
+          "lines": 610,
+          "nonEmptyLines": 548,
+          "complexity": 144
+        },
+        "插件": {
+          "files": 14,
+          "lines": 340,
+          "nonEmptyLines": 307,
+          "complexity": 103
+        }
+      },
+      "total": {
+        "files": 71,
+        "lines": 2964,
+        "nonEmptyLines": 2662,
+        "complexity": 876
+      }
+    },
+    "delta": {
+      "files": 24,
+      "lines": 1684,
+      "nonEmptyLines": 1452,
+      "complexity": 308
+    }
+  },
+  "vscodeExtension": {
+    "files": 6,
+    "lines": 517,
+    "nonEmptyLines": 458,
+    "complexity": 106
+  },
+  "files": [
+    {
+      "file": "plugins/builtin-shapes/src/BuiltinShapesPlugin.ts",
+      "category": "插件",
+      "responsibility": "内置图形插件（BuiltinShapesPlugin）",
+      "lines": 21,
+      "nonEmptyLines": 20,
+      "functions": 1,
+      "decisions": 0,
+      "complexity": 1
+    },
+    {
+      "file": "plugins/builtin-shapes/src/Circle.ts",
+      "category": "插件",
+      "responsibility": "内置图形插件（Circle）",
+      "lines": 18,
+      "nonEmptyLines": 17,
+      "functions": 6,
+      "decisions": 0,
+      "complexity": 6
+    },
+    {
+      "file": "plugins/builtin-shapes/src/CircleShapeProvider.ts",
+      "category": "插件",
+      "responsibility": "内置图形插件（CircleShapeProvider）",
+      "lines": 30,
+      "nonEmptyLines": 26,
+      "functions": 6,
+      "decisions": 5,
+      "complexity": 11
+    },
+    {
+      "file": "plugins/builtin-shapes/src/Ellipse.ts",
+      "category": "插件",
+      "responsibility": "内置图形插件（Ellipse）",
+      "lines": 18,
+      "nonEmptyLines": 17,
+      "functions": 6,
+      "decisions": 0,
+      "complexity": 6
+    },
+    {
+      "file": "plugins/builtin-shapes/src/EllipseShapeProvider.ts",
+      "category": "插件",
+      "responsibility": "内置图形插件（EllipseShapeProvider）",
+      "lines": 36,
+      "nonEmptyLines": 32,
+      "functions": 6,
+      "decisions": 5,
+      "complexity": 11
+    },
+    {
+      "file": "plugins/builtin-shapes/src/Group.ts",
+      "category": "插件",
+      "responsibility": "内置图形插件（Group）",
+      "lines": 11,
+      "nonEmptyLines": 10,
+      "functions": 3,
+      "decisions": 0,
+      "complexity": 3
+    },
+    {
+      "file": "plugins/builtin-shapes/src/GroupShapeProvider.ts",
+      "category": "插件",
+      "responsibility": "内置图形插件（GroupShapeProvider）",
+      "lines": 25,
+      "nonEmptyLines": 21,
+      "functions": 5,
+      "decisions": 2,
+      "complexity": 7
+    },
+    {
+      "file": "plugins/builtin-shapes/src/Line.ts",
+      "category": "插件",
+      "responsibility": "内置图形插件（Line）",
+      "lines": 18,
+      "nonEmptyLines": 17,
+      "functions": 6,
+      "decisions": 0,
+      "complexity": 6
+    },
+    {
+      "file": "plugins/builtin-shapes/src/LineShapeProvider.ts",
+      "category": "插件",
+      "responsibility": "内置图形插件（LineShapeProvider）",
+      "lines": 36,
+      "nonEmptyLines": 32,
+      "functions": 6,
+      "decisions": 5,
+      "complexity": 11
+    },
+    {
+      "file": "plugins/builtin-shapes/src/Rect.ts",
+      "category": "插件",
+      "responsibility": "内置图形插件（Rect）",
+      "lines": 18,
+      "nonEmptyLines": 17,
+      "functions": 6,
+      "decisions": 0,
+      "complexity": 6
+    },
+    {
+      "file": "plugins/builtin-shapes/src/RectShapeProvider.ts",
+      "category": "插件",
+      "responsibility": "内置图形插件（RectShapeProvider）",
+      "lines": 36,
+      "nonEmptyLines": 32,
+      "functions": 6,
+      "decisions": 5,
+      "complexity": 11
+    },
+    {
+      "file": "plugins/builtin-shapes/src/Text.ts",
+      "category": "插件",
+      "responsibility": "内置图形插件（Text）",
+      "lines": 28,
+      "nonEmptyLines": 27,
+      "functions": 11,
+      "decisions": 2,
+      "complexity": 13
+    },
+    {
+      "file": "plugins/builtin-shapes/src/TextShapeProvider.ts",
+      "category": "插件",
+      "responsibility": "内置图形插件（TextShapeProvider）",
+      "lines": 28,
+      "nonEmptyLines": 24,
+      "functions": 6,
+      "decisions": 4,
+      "complexity": 10
+    },
+    {
+      "file": "plugins/builtin-shapes/src/index.ts",
+      "category": "插件",
+      "responsibility": "内置图形插件（index）",
+      "lines": 17,
+      "nonEmptyLines": 15,
+      "functions": 0,
+      "decisions": 0,
+      "complexity": 1
+    },
+    {
+      "file": "src/host/AppHost.ts",
+      "category": "装配处",
+      "responsibility": "宿主组合根工厂，装配内核与双模式插件",
+      "lines": 105,
+      "nonEmptyLines": 96,
+      "functions": 2,
+      "decisions": 5,
+      "complexity": 7
+    },
+    {
+      "file": "src/host/CodeAssembly.ts",
+      "category": "装配处",
+      "responsibility": "方式 A 顶层代码装配入口",
+      "lines": 57,
+      "nonEmptyLines": 52,
+      "functions": 5,
+      "decisions": 4,
+      "complexity": 9
+    },
+    {
+      "file": "src/host/PluginLoader.ts",
+      "category": "装配处",
+      "responsibility": "方式 B 配置驱动动态插件加载器",
+      "lines": 201,
+      "nonEmptyLines": 180,
+      "functions": 9,
+      "decisions": 44,
+      "complexity": 53
+    },
+    {
+      "file": "src/host/PluginManager.ts",
+      "category": "装配处",
+      "responsibility": "统一插件激活、清单校验、防重与回滚管理器",
+      "lines": 146,
+      "nonEmptyLines": 130,
+      "functions": 18,
+      "decisions": 27,
+      "complexity": 45
+    },
+    {
+      "file": "src/host/StagedPluginContext.ts",
+      "category": "装配处",
+      "responsibility": "事务性暂存插件注册上下文",
+      "lines": 47,
+      "nonEmptyLines": 40,
+      "functions": 11,
+      "decisions": 1,
+      "complexity": 12
+    },
+    {
+      "file": "src/kernel/application/Command.ts",
+      "category": "内核",
+      "responsibility": "命令模式抽象基类",
+      "lines": 10,
+      "nonEmptyLines": 9,
+      "functions": 6,
+      "decisions": 0,
+      "complexity": 6
+    },
+    {
+      "file": "src/kernel/application/CommandHistory.ts",
+      "category": "内核",
+      "responsibility": "Undo/Redo 历史栈与 IO 屏障",
+      "lines": 29,
+      "nonEmptyLines": 28,
+      "functions": 6,
+      "decisions": 7,
+      "complexity": 13
+    },
+    {
+      "file": "src/kernel/application/DocumentSession.ts",
+      "category": "内核",
+      "responsibility": "会话状态管理与事件派发",
+      "lines": 94,
+      "nonEmptyLines": 82,
+      "functions": 17,
+      "decisions": 6,
+      "complexity": 23
+    },
+    {
+      "file": "src/kernel/application/DocumentStore.ts",
+      "category": "内核",
+      "responsibility": "文档存储端口抽象",
+      "lines": 7,
+      "nonEmptyLines": 6,
+      "functions": 2,
+      "decisions": 0,
+      "complexity": 2
+    },
+    {
+      "file": "src/kernel/application/EditCommand.ts",
+      "category": "内核",
+      "responsibility": "文档快照事务编辑命令基类",
+      "lines": 47,
+      "nonEmptyLines": 42,
+      "functions": 7,
+      "decisions": 2,
+      "complexity": 9
+    },
+    {
+      "file": "src/kernel/application/SessionCommand.ts",
+      "category": "内核",
+      "responsibility": "非编辑类会话命令基类",
+      "lines": 9,
+      "nonEmptyLines": 8,
+      "functions": 3,
+      "decisions": 0,
+      "complexity": 3
+    },
+    {
+      "file": "src/kernel/application/commands/AddToCommand.ts",
+      "category": "内核",
+      "responsibility": "内置命令实现：AddToCommand",
+      "lines": 10,
+      "nonEmptyLines": 9,
+      "functions": 2,
+      "decisions": 0,
+      "complexity": 2
+    },
+    {
+      "file": "src/kernel/application/commands/BackCommand.ts",
+      "category": "内核",
+      "responsibility": "内置命令实现：BackCommand",
+      "lines": 8,
+      "nonEmptyLines": 7,
+      "functions": 2,
+      "decisions": 0,
+      "complexity": 2
+    },
+    {
+      "file": "src/kernel/application/commands/CanvasCommand.ts",
+      "category": "内核",
+      "responsibility": "内置命令实现：CanvasCommand",
+      "lines": 11,
+      "nonEmptyLines": 10,
+      "functions": 3,
+      "decisions": 2,
+      "complexity": 5
+    },
+    {
+      "file": "src/kernel/application/commands/CreateCommand.ts",
+      "category": "内核",
+      "responsibility": "内置命令实现：CreateCommand",
+      "lines": 24,
+      "nonEmptyLines": 22,
+      "functions": 2,
+      "decisions": 1,
+      "complexity": 3
+    },
+    {
+      "file": "src/kernel/application/commands/DeleteCommand.ts",
+      "category": "内核",
+      "responsibility": "内置命令实现：DeleteCommand",
+      "lines": 13,
+      "nonEmptyLines": 12,
+      "functions": 3,
+      "decisions": 0,
+      "complexity": 3
+    },
+    {
+      "file": "src/kernel/application/commands/FrontCommand.ts",
+      "category": "内核",
+      "responsibility": "内置命令实现：FrontCommand",
+      "lines": 8,
+      "nonEmptyLines": 7,
+      "functions": 2,
+      "decisions": 0,
+      "complexity": 2
+    },
+    {
+      "file": "src/kernel/application/commands/GroupCommand.ts",
+      "category": "内核",
+      "responsibility": "内置命令实现：GroupCommand",
+      "lines": 10,
+      "nonEmptyLines": 9,
+      "functions": 2,
+      "decisions": 0,
+      "complexity": 2
+    },
+    {
+      "file": "src/kernel/application/commands/HelpCommand.ts",
+      "category": "内核",
+      "responsibility": "内置命令实现：HelpCommand",
+      "lines": 7,
+      "nonEmptyLines": 6,
+      "functions": 2,
+      "decisions": 0,
+      "complexity": 2
+    },
+    {
+      "file": "src/kernel/application/commands/InitCommand.ts",
+      "category": "内核",
+      "responsibility": "内置命令实现：InitCommand",
+      "lines": 8,
+      "nonEmptyLines": 7,
+      "functions": 3,
+      "decisions": 0,
+      "complexity": 3
+    },
+    {
+      "file": "src/kernel/application/commands/MoveCommand.ts",
+      "category": "内核",
+      "responsibility": "内置命令实现：MoveCommand",
+      "lines": 11,
+      "nonEmptyLines": 10,
+      "functions": 3,
+      "decisions": 0,
+      "complexity": 3
+    },
+    {
+      "file": "src/kernel/application/commands/QuitCommand.ts",
+      "category": "内核",
+      "responsibility": "内置命令实现：QuitCommand",
+      "lines": 5,
+      "nonEmptyLines": 4,
+      "functions": 1,
+      "decisions": 0,
+      "complexity": 1
+    },
+    {
+      "file": "src/kernel/application/commands/ReadCommand.ts",
+      "category": "内核",
+      "responsibility": "内置命令实现：ReadCommand",
+      "lines": 8,
+      "nonEmptyLines": 7,
+      "functions": 3,
+      "decisions": 0,
+      "complexity": 3
+    },
+    {
+      "file": "src/kernel/application/commands/RedoCommand.ts",
+      "category": "内核",
+      "responsibility": "内置命令实现：RedoCommand",
+      "lines": 5,
+      "nonEmptyLines": 4,
+      "functions": 1,
+      "decisions": 0,
+      "complexity": 1
+    },
+    {
+      "file": "src/kernel/application/commands/SaveCommand.ts",
+      "category": "内核",
+      "responsibility": "内置命令实现：SaveCommand",
+      "lines": 8,
+      "nonEmptyLines": 7,
+      "functions": 3,
+      "decisions": 0,
+      "complexity": 3
+    },
+    {
+      "file": "src/kernel/application/commands/ScaleCommand.ts",
+      "category": "内核",
+      "responsibility": "内置命令实现：ScaleCommand",
+      "lines": 12,
+      "nonEmptyLines": 11,
+      "functions": 2,
+      "decisions": 0,
+      "complexity": 2
+    },
+    {
+      "file": "src/kernel/application/commands/SetCommand.ts",
+      "category": "内核",
+      "responsibility": "内置命令实现：SetCommand",
+      "lines": 31,
+      "nonEmptyLines": 27,
+      "functions": 4,
+      "decisions": 0,
+      "complexity": 4
+    },
+    {
+      "file": "src/kernel/application/commands/ShowCommand.ts",
+      "category": "内核",
+      "responsibility": "内置命令实现：ShowCommand",
+      "lines": 7,
+      "nonEmptyLines": 6,
+      "functions": 2,
+      "decisions": 0,
+      "complexity": 2
+    },
+    {
+      "file": "src/kernel/application/commands/TreeCommand.ts",
+      "category": "内核",
+      "responsibility": "内置命令实现：TreeCommand",
+      "lines": 17,
+      "nonEmptyLines": 15,
+      "functions": 2,
+      "decisions": 0,
+      "complexity": 2
+    },
+    {
+      "file": "src/kernel/application/commands/UndoCommand.ts",
+      "category": "内核",
+      "responsibility": "内置命令实现：UndoCommand",
+      "lines": 5,
+      "nonEmptyLines": 4,
+      "functions": 1,
+      "decisions": 0,
+      "complexity": 1
+    },
+    {
+      "file": "src/kernel/application/commands/UngroupCommand.ts",
+      "category": "内核",
+      "responsibility": "内置命令实现：UngroupCommand",
+      "lines": 8,
+      "nonEmptyLines": 7,
+      "functions": 2,
+      "decisions": 0,
+      "complexity": 2
+    },
+    {
+      "file": "src/kernel/cli/Arguments.ts",
+      "category": "内核",
+      "responsibility": "命令参数解析视图",
+      "lines": 29,
+      "nonEmptyLines": 24,
+      "functions": 8,
+      "decisions": 4,
+      "complexity": 12
+    },
+    {
+      "file": "src/kernel/cli/BuiltinCommandRegistrar.ts",
+      "category": "内核",
+      "responsibility": "内置命令注册装配器",
+      "lines": 133,
+      "nonEmptyLines": 131,
+      "functions": 21,
+      "decisions": 7,
+      "complexity": 28
+    },
+    {
+      "file": "src/kernel/cli/Cli.ts",
+      "category": "内核",
+      "responsibility": "REPL 与脚本执行器",
+      "lines": 70,
+      "nonEmptyLines": 66,
+      "functions": 6,
+      "decisions": 14,
+      "complexity": 20
+    },
+    {
+      "file": "src/kernel/cli/CommandRegistry.ts",
+      "category": "内核",
+      "responsibility": "纯命令扩展点注册表",
+      "lines": 67,
+      "nonEmptyLines": 60,
+      "functions": 9,
+      "decisions": 6,
+      "complexity": 15
+    },
+    {
+      "file": "src/kernel/cli/Tokenizer.ts",
+      "category": "内核",
+      "responsibility": "命令行词法分词器",
+      "lines": 23,
+      "nonEmptyLines": 22,
+      "functions": 1,
+      "decisions": 14,
+      "complexity": 15
+    },
+    {
+      "file": "src/kernel/domain/AffineTransform.ts",
+      "category": "内核",
+      "responsibility": "SVG 仿射变换解析与复合",
+      "lines": 59,
+      "nonEmptyLines": 54,
+      "functions": 7,
+      "decisions": 23,
+      "complexity": 30
+    },
+    {
+      "file": "src/kernel/domain/CompositeShape.ts",
+      "category": "内核",
+      "responsibility": "容器图形抽象基类与不变量保护钩子",
+      "lines": 82,
+      "nonEmptyLines": 69,
+      "functions": 20,
+      "decisions": 11,
+      "complexity": 31
+    },
+    {
+      "file": "src/kernel/domain/Document.ts",
+      "category": "内核",
+      "responsibility": "SVG 文档根容器与结构操作",
+      "lines": 241,
+      "nonEmptyLines": 216,
+      "functions": 50,
+      "decisions": 46,
+      "complexity": 96
+    },
+    {
+      "file": "src/kernel/domain/EditorError.ts",
+      "category": "内核",
+      "responsibility": "单行终端领域错误类型",
+      "lines": 7,
+      "nonEmptyLines": 7,
+      "functions": 1,
+      "decisions": 0,
+      "complexity": 1
+    },
+    {
+      "file": "src/kernel/domain/Shape.ts",
+      "category": "内核",
+      "responsibility": "图形抽象基类与封装状态",
+      "lines": 202,
+      "nonEmptyLines": 174,
+      "functions": 45,
+      "decisions": 55,
+      "complexity": 100
+    },
+    {
+      "file": "src/kernel/domain/ShapeContainer.ts",
+      "category": "内核",
+      "responsibility": "容器图形接口",
+      "lines": 17,
+      "nonEmptyLines": 16,
+      "functions": 0,
+      "decisions": 0,
+      "complexity": 1
+    },
+    {
+      "file": "src/kernel/domain/ValueRules.ts",
+      "category": "内核",
+      "responsibility": "数值与 XML 名称校验规则",
+      "lines": 52,
+      "nonEmptyLines": 46,
+      "functions": 6,
+      "decisions": 16,
+      "complexity": 22
+    },
+    {
+      "file": "src/kernel/extension/AttributeHandler.ts",
+      "category": "内核",
+      "responsibility": "AttributeHandler 扩展点接口定义",
+      "lines": 30,
+      "nonEmptyLines": 28,
+      "functions": 0,
+      "decisions": 0,
+      "complexity": 1
+    },
+    {
+      "file": "src/kernel/extension/AttributeHandlerRegistry.ts",
+      "category": "内核",
+      "responsibility": "属性处理器注册表与冲突裁决",
+      "lines": 102,
+      "nonEmptyLines": 90,
+      "functions": 13,
+      "decisions": 19,
+      "complexity": 32
+    },
+    {
+      "file": "src/kernel/extension/CommandProvider.ts",
+      "category": "内核",
+      "responsibility": "Command 扩展点接口定义",
+      "lines": 45,
+      "nonEmptyLines": 42,
+      "functions": 0,
+      "decisions": 0,
+      "complexity": 1
+    },
+    {
+      "file": "src/kernel/extension/PluginContext.ts",
+      "category": "内核",
+      "responsibility": "插件上下文与模块导出接口",
+      "lines": 33,
+      "nonEmptyLines": 30,
+      "functions": 0,
+      "decisions": 0,
+      "complexity": 1
+    },
+    {
+      "file": "src/kernel/extension/SessionEvent.ts",
+      "category": "内核",
+      "responsibility": "会话生命周期事件契约",
+      "lines": 15,
+      "nonEmptyLines": 13,
+      "functions": 0,
+      "decisions": 0,
+      "complexity": 1
+    },
+    {
+      "file": "src/kernel/extension/ShapeProvider.ts",
+      "category": "内核",
+      "responsibility": "ShapeProvider 扩展点接口定义",
+      "lines": 45,
+      "nonEmptyLines": 41,
+      "functions": 0,
+      "decisions": 0,
+      "complexity": 1
+    },
+    {
+      "file": "src/kernel/extension/ShapeRegistry.ts",
+      "category": "内核",
+      "responsibility": "图形扩展点注册表",
+      "lines": 54,
+      "nonEmptyLines": 46,
+      "functions": 9,
+      "decisions": 8,
+      "complexity": 17
+    },
+    {
+      "file": "src/kernel/extension/TreeDecorator.ts",
+      "category": "内核",
+      "responsibility": "TreeDecorator 扩展点接口定义",
+      "lines": 24,
+      "nonEmptyLines": 22,
+      "functions": 0,
+      "decisions": 0,
+      "complexity": 1
+    },
+    {
+      "file": "src/kernel/extension/TreeDecoratorRegistry.ts",
+      "category": "内核",
+      "responsibility": "树标签装饰器注册表",
+      "lines": 43,
+      "nonEmptyLines": 37,
+      "functions": 6,
+      "decisions": 7,
+      "complexity": 13
+    },
+    {
+      "file": "src/kernel/extension/TreeRenderer.ts",
+      "category": "内核",
+      "responsibility": "支持标签装饰的结构树渲染器",
+      "lines": 47,
+      "nonEmptyLines": 41,
+      "functions": 6,
+      "decisions": 10,
+      "complexity": 16
+    },
+    {
+      "file": "src/kernel/infrastructure/SvgCodec.ts",
+      "category": "内核",
+      "responsibility": "基于 ShapeRegistry 的 SVG XML 编解码器",
+      "lines": 112,
+      "nonEmptyLines": 102,
+      "functions": 14,
+      "decisions": 31,
+      "complexity": 45
+    },
+    {
+      "file": "src/kernel/infrastructure/SvgElement.ts",
+      "category": "内核",
+      "responsibility": "XML 解析中间节点",
+      "lines": 17,
+      "nonEmptyLines": 14,
+      "functions": 9,
+      "decisions": 0,
+      "complexity": 9
+    },
+    {
+      "file": "src/kernel/infrastructure/SvgFileStore.ts",
+      "category": "内核",
+      "responsibility": "UTF-8 与原子写文件存储适配器",
+      "lines": 53,
+      "nonEmptyLines": 50,
+      "functions": 3,
+      "decisions": 13,
+      "complexity": 16
+    },
+    {
+      "file": "src/main.ts",
+      "category": "装配处",
+      "responsibility": "CLI 进程启动入口与参数解析",
+      "lines": 54,
+      "nonEmptyLines": 50,
+      "functions": 5,
+      "decisions": 13,
+      "complexity": 18
+    },
+    {
+      "file": "vscode-extension/src/SvgDocumentSymbolProvider.ts",
+      "category": "vscode-extension",
+      "responsibility": "VSCode 扩展模块（SvgDocumentSymbolProvider）",
+      "lines": 39,
+      "nonEmptyLines": 36,
+      "functions": 5,
+      "decisions": 0,
+      "complexity": 5
+    },
+    {
+      "file": "vscode-extension/src/SvgFileClassifier.ts",
+      "category": "vscode-extension",
+      "responsibility": "VSCode 扩展模块（SvgFileClassifier）",
+      "lines": 15,
+      "nonEmptyLines": 15,
+      "functions": 1,
+      "decisions": 2,
+      "complexity": 3
+    },
+    {
+      "file": "vscode-extension/src/SvgFileDecorationProvider.ts",
+      "category": "vscode-extension",
+      "responsibility": "VSCode 扩展模块（SvgFileDecorationProvider）",
+      "lines": 45,
+      "nonEmptyLines": 38,
+      "functions": 4,
+      "decisions": 5,
+      "complexity": 9
+    },
+    {
+      "file": "vscode-extension/src/SvgOutlineParser.ts",
+      "category": "vscode-extension",
+      "responsibility": "VSCode 扩展模块（SvgOutlineParser）",
+      "lines": 273,
+      "nonEmptyLines": 245,
+      "functions": 9,
+      "decisions": 67,
+      "complexity": 76
+    },
+    {
+      "file": "vscode-extension/src/extension.ts",
+      "category": "vscode-extension",
+      "responsibility": "VSCode 扩展模块（extension）",
+      "lines": 34,
+      "nonEmptyLines": 29,
+      "functions": 4,
+      "decisions": 0,
+      "complexity": 4
+    },
+    {
+      "file": "vscode-extension/test/extension.test.ts",
+      "category": "vscode-extension",
+      "responsibility": "VSCode 扩展模块（extension.test）",
+      "lines": 111,
+      "nonEmptyLines": 95,
+      "functions": 8,
+      "decisions": 1,
+      "complexity": 9
+    }
+  ]
+}

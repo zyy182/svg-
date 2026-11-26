@@ -1,14 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Cli } from "../src/cli/Cli";
-import { DocumentSession } from "../src/application/DocumentSession";
-import { SvgCodec } from "../src/infrastructure/SvgCodec";
-import { ShapeFactory } from "../src/domain/ShapeFactory";
-import { EditorError } from "../src/domain/EditorError";
+import { EditorError } from "../src/kernel/domain/EditorError";
 import { MemoryStore } from "./helpers/MemoryStore";
+import { createBaselineApp, createBuiltinShapeRegistry, createTestCodec } from "./helpers/TestFactory";
 
 test("each leaf moves and scales every specified geometry field, preserving its paint", () => {
-  const factory = new ShapeFactory();
+  const factory = createBuiltinShapeRegistry();
   const cases: readonly [string, readonly string[], Record<string, string>][] = [
     ["rect", ["10", "20", "30", "40"], { x: "6", y: "8.5", width: "15", height: "20" }],
     ["circle", ["10", "20", "30"], { cx: "6", cy: "8.5", r: "15" }],
@@ -30,7 +27,7 @@ test("each leaf moves and scales every specified geometry field, preserving its 
 });
 
 test("deleting a nested group removes its whole subtree and undo restores ownership and order", () => {
-  const session = new DocumentSession(new MemoryStore()), cli = new Cli(session);
+  const { session, cli } = createBaselineApp();
   for (const line of ["init", "create g scene", "create g node in scene", "create g detail in node",
     "create rect body 1 2 30 40 in node", 'create text label 2 3 "开始" in detail',
     "create circle after 0 0 1 in scene"]) cli.execute(line);
@@ -45,10 +42,10 @@ test("deleting a nested group removes its whole subtree and undo restores owners
 });
 
 test("nested ungroup preserves inherited paint, relative weight and composed transforms across undo", () => {
-  const codec = new SvgCodec(), store = new MemoryStore();
+  const codec = createTestCodec(), store = new MemoryStore();
   store.put("styled.svg", codec.parse('<svg><g id="outer" font-weight="100"><g id="inner" fill="red" font-weight="bolder" transform="translate(10,20)">' +
     '<text id="label" font-weight="bolder" transform="scale(2)">标题</text><circle id="dot" fill="blue" r="3"/></g></g></svg>').document);
-  const session = new DocumentSession(store), cli = new Cli(session); cli.execute("read styled.svg");
+  const { session, cli } = createBaselineApp(store); cli.execute("read styled.svg");
   const before = session.requireDocument().toSvg(); cli.execute("ungroup inner");
   const label = session.requireDocument().find("label");
   assert.equal(label.parent?.label, "g#outer"); assert.equal(label.attribute("font-weight"), "700");
@@ -60,8 +57,8 @@ test("nested ungroup preserves inherited paint, relative weight and composed tra
 
 test("ordinary nested groups can be ungrouped even with imported compositing opacity", () => {
   const store = new MemoryStore();
-  store.put("opacity.svg", new SvgCodec().parse('<svg><g id="outer"><g id="inner" opacity="0.5"><circle id="c" r="1"/></g></g></svg>').document);
-  const session = new DocumentSession(store), cli = new Cli(session); cli.execute("read opacity.svg");
+  store.put("opacity.svg", createTestCodec().parse('<svg><g id="outer"><g id="inner" opacity="0.5"><circle id="c" r="1"/></g></g></svg>').document);
+  const { session, cli } = createBaselineApp(store); cli.execute("read opacity.svg");
   const before = session.requireDocument().toSvg();
   assert.equal(cli.execute("ungroup inner"), "g#inner ungrouped");
   assert.equal(session.requireDocument().find("c").parent?.label, "g#outer");
@@ -70,7 +67,7 @@ test("ordinary nested groups can be ungrouped even with imported compositing opa
 });
 
 test("seeded mixed editing sequences preserve state on failures and completely undo and redo", () => {
-  const session = new DocumentSession(new MemoryStore()), cli = new Cli(session), codec = new SvgCodec();
+  const { session, cli } = createBaselineApp(), codec = createTestCodec();
   cli.execute("init"); const snapshots = [session.requireDocument().toSvg()];
   let seed = 12345, serial = 0, failures = 0;
   const next = (size: number): number => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed % size; };
