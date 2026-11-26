@@ -4,6 +4,7 @@ import builtinShapesPlugin from "../../plugins/builtin-shapes/src/index";
 import dirPlugin from "../../plugins/command-dir/src/index";
 import statsPlugin from "../../plugins/command-stats/src/index";
 import boxPlugin from "../../plugins/shape-box/src/index";
+import treeStarPlugin from "../../plugins/tree-star/src/index";
 import type { PluginContributes, PluginModule } from "../kernel/extension/PluginContext";
 import type { PluginManager } from "./PluginManager";
 
@@ -20,6 +21,7 @@ export class CodeAssembly {
     this.activateWithPackageManifest(manager, statsPlugin, "plugins/command-stats");
     this.activateWithPackageManifest(manager, dirPlugin, "plugins/command-dir");
     this.activateWithPackageManifest(manager, boxPlugin, "plugins/shape-box");
+    this.activateWithPackageManifest(manager, treeStarPlugin, "plugins/tree-star");
   }
 
   private activateWithPackageManifest(

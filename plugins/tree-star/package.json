@@ -1,0 +1,11 @@
+{
+  "name": "@svgframe/plugin-tree-star",
+  "version": "2.0.0",
+  "private": true,
+  "main": "../../dist/plugins/tree-star/src/index.js",
+  "contributes": {
+    "decorators": [
+      "modified-star"
+    ]
+  }
+}
