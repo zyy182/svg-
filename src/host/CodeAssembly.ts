@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import builtinShapesPlugin from "../../plugins/builtin-shapes/src/index";
+import statsPlugin from "../../plugins/command-stats/src/index";
 import type { PluginContributes, PluginModule } from "../kernel/extension/PluginContext";
 import type { PluginManager } from "./PluginManager";
 
@@ -13,8 +14,8 @@ export class CodeAssembly {
     this.activateWithPackageManifest(manager, builtinShapesPlugin, "plugins/builtin-shapes");
   }
 
-  activateOptionalPlugins(_manager: PluginManager): void {
-    // 后续可选插件（stats、dir、box、tree-star 等）在此处按顺序通过同一 PluginManager 装配。
+  activateOptionalPlugins(manager: PluginManager): void {
+    this.activateWithPackageManifest(manager, statsPlugin, "plugins/command-stats");
   }
 
   private activateWithPackageManifest(
