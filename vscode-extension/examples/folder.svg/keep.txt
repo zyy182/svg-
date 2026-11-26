@@ -1,0 +1,1 @@
+This file lives inside a directory named folder.svg to verify directories never receive the [] badge.

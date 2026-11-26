@@ -1,0 +1,1 @@
+This plain text file must not get an SVG [] badge.
