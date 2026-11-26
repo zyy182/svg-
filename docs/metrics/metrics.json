@@ -2,7 +2,7 @@
   "generatedFrom": {
     "baselineTag": "final",
     "baselineCommit": "cf9e8e1",
-    "currentCommit": "2a484f3"
+    "currentCommit": "9ff1028"
   },
   "cli": {
     "baseline": {
@@ -43,29 +43,29 @@
         },
         "装配处": {
           "files": 6,
-          "lines": 610,
-          "nonEmptyLines": 548,
+          "lines": 617,
+          "nonEmptyLines": 555,
           "complexity": 144
         },
         "插件": {
-          "files": 14,
-          "lines": 340,
-          "nonEmptyLines": 307,
-          "complexity": 103
+          "files": 33,
+          "lines": 832,
+          "nonEmptyLines": 737,
+          "complexity": 217
         }
       },
       "total": {
-        "files": 71,
-        "lines": 2964,
-        "nonEmptyLines": 2662,
-        "complexity": 876
+        "files": 90,
+        "lines": 3463,
+        "nonEmptyLines": 3099,
+        "complexity": 990
       }
     },
     "delta": {
-      "files": 24,
-      "lines": 1684,
-      "nonEmptyLines": 1452,
-      "complexity": 308
+      "files": 43,
+      "lines": 2183,
+      "nonEmptyLines": 1889,
+      "complexity": 422
     }
   },
   "vscodeExtension": {
@@ -216,6 +216,196 @@
       "complexity": 1
     },
     {
+      "file": "plugins/command-dir/src/DirCommand.ts",
+      "category": "插件",
+      "responsibility": "dir 目录命令插件与适配器（DirCommand）",
+      "lines": 53,
+      "nonEmptyLines": 46,
+      "functions": 5,
+      "decisions": 8,
+      "complexity": 13
+    },
+    {
+      "file": "plugins/command-dir/src/DirCommandProvider.ts",
+      "category": "插件",
+      "responsibility": "dir 目录命令插件与适配器（DirCommandProvider）",
+      "lines": 21,
+      "nonEmptyLines": 18,
+      "functions": 5,
+      "decisions": 0,
+      "complexity": 5
+    },
+    {
+      "file": "plugins/command-dir/src/DirPlugin.ts",
+      "category": "插件",
+      "responsibility": "dir 目录命令插件与适配器（DirPlugin）",
+      "lines": 15,
+      "nonEmptyLines": 13,
+      "functions": 2,
+      "decisions": 0,
+      "complexity": 2
+    },
+    {
+      "file": "plugins/command-dir/src/DirectoryReader.ts",
+      "category": "插件",
+      "responsibility": "dir 目录命令插件与适配器（DirectoryReader）",
+      "lines": 14,
+      "nonEmptyLines": 12,
+      "functions": 0,
+      "decisions": 0,
+      "complexity": 1
+    },
+    {
+      "file": "plugins/command-dir/src/NodeFsDirectoryAdapter.ts",
+      "category": "插件",
+      "responsibility": "dir 目录命令插件与适配器（NodeFsDirectoryAdapter）",
+      "lines": 32,
+      "nonEmptyLines": 29,
+      "functions": 2,
+      "decisions": 7,
+      "complexity": 9
+    },
+    {
+      "file": "plugins/command-dir/src/index.ts",
+      "category": "插件",
+      "responsibility": "dir 目录命令插件与适配器（index）",
+      "lines": 9,
+      "nonEmptyLines": 7,
+      "functions": 0,
+      "decisions": 0,
+      "complexity": 1
+    },
+    {
+      "file": "plugins/command-stats/src/StatsCommand.ts",
+      "category": "插件",
+      "responsibility": "stats 统计命令插件（StatsCommand）",
+      "lines": 39,
+      "nonEmptyLines": 35,
+      "functions": 4,
+      "decisions": 4,
+      "complexity": 8
+    },
+    {
+      "file": "plugins/command-stats/src/StatsCommandProvider.ts",
+      "category": "插件",
+      "responsibility": "stats 统计命令插件（StatsCommandProvider）",
+      "lines": 17,
+      "nonEmptyLines": 15,
+      "functions": 4,
+      "decisions": 0,
+      "complexity": 4
+    },
+    {
+      "file": "plugins/command-stats/src/StatsPlugin.ts",
+      "category": "插件",
+      "responsibility": "stats 统计命令插件（StatsPlugin）",
+      "lines": 11,
+      "nonEmptyLines": 10,
+      "functions": 1,
+      "decisions": 0,
+      "complexity": 1
+    },
+    {
+      "file": "plugins/command-stats/src/index.ts",
+      "category": "插件",
+      "responsibility": "stats 统计命令插件（index）",
+      "lines": 7,
+      "nonEmptyLines": 5,
+      "functions": 0,
+      "decisions": 0,
+      "complexity": 1
+    },
+    {
+      "file": "plugins/shape-box/src/BoxAttributeHandler.ts",
+      "category": "插件",
+      "responsibility": "box 复合图形/属性/标签插件（BoxAttributeHandler）",
+      "lines": 32,
+      "nonEmptyLines": 28,
+      "functions": 4,
+      "decisions": 6,
+      "complexity": 10
+    },
+    {
+      "file": "plugins/shape-box/src/BoxPlugin.ts",
+      "category": "插件",
+      "responsibility": "box 复合图形/属性/标签插件（BoxPlugin）",
+      "lines": 16,
+      "nonEmptyLines": 15,
+      "functions": 1,
+      "decisions": 2,
+      "complexity": 3
+    },
+    {
+      "file": "plugins/shape-box/src/BoxShape.ts",
+      "category": "插件",
+      "responsibility": "box 复合图形/属性/标签插件（BoxShape）",
+      "lines": 46,
+      "nonEmptyLines": 39,
+      "functions": 9,
+      "decisions": 4,
+      "complexity": 13
+    },
+    {
+      "file": "plugins/shape-box/src/BoxShapeProvider.ts",
+      "category": "插件",
+      "responsibility": "box 复合图形/属性/标签插件（BoxShapeProvider）",
+      "lines": 72,
+      "nonEmptyLines": 63,
+      "functions": 7,
+      "decisions": 7,
+      "complexity": 14
+    },
+    {
+      "file": "plugins/shape-box/src/BoxTypeDecorator.ts",
+      "category": "插件",
+      "responsibility": "box 复合图形/属性/标签插件（BoxTypeDecorator）",
+      "lines": 14,
+      "nonEmptyLines": 12,
+      "functions": 3,
+      "decisions": 1,
+      "complexity": 4
+    },
+    {
+      "file": "plugins/shape-box/src/index.ts",
+      "category": "插件",
+      "responsibility": "box 复合图形/属性/标签插件（index）",
+      "lines": 9,
+      "nonEmptyLines": 7,
+      "functions": 0,
+      "decisions": 0,
+      "complexity": 1
+    },
+    {
+      "file": "plugins/tree-star/src/ModifiedStarDecorator.ts",
+      "category": "插件",
+      "responsibility": "modified-star 树标签插件（ModifiedStarDecorator）",
+      "lines": 66,
+      "nonEmptyLines": 60,
+      "functions": 13,
+      "decisions": 8,
+      "complexity": 21
+    },
+    {
+      "file": "plugins/tree-star/src/TreeStarPlugin.ts",
+      "category": "插件",
+      "responsibility": "modified-star 树标签插件（TreeStarPlugin）",
+      "lines": 13,
+      "nonEmptyLines": 12,
+      "functions": 2,
+      "decisions": 0,
+      "complexity": 2
+    },
+    {
+      "file": "plugins/tree-star/src/index.ts",
+      "category": "插件",
+      "responsibility": "modified-star 树标签插件（index）",
+      "lines": 6,
+      "nonEmptyLines": 4,
+      "functions": 0,
+      "decisions": 0,
+      "complexity": 1
+    },
+    {
       "file": "src/host/AppHost.ts",
       "category": "装配处",
       "responsibility": "宿主组合根工厂，装配内核与双模式插件",
@@ -229,8 +419,8 @@
       "file": "src/host/CodeAssembly.ts",
       "category": "装配处",
       "responsibility": "方式 A 顶层代码装配入口",
-      "lines": 57,
-      "nonEmptyLines": 52,
+      "lines": 64,
+      "nonEmptyLines": 59,
       "functions": 5,
       "decisions": 4,
       "complexity": 9

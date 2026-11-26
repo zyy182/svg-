@@ -1,49 +1,57 @@
-# PJ1 Phase 1：CLI SVG 编辑器
+# PJ1 SVG Editor（Phase 1 + Phase 2 插件式架构与 VSCode 扩展）
 
-本工程按照完整的 `phase_cli_1.md` 实现 TypeScript 命令行 SVG 编辑器。内置 rect、circle、ellipse、line、text、g 六类图形，使用面向对象图形层次与 Command 模式。`box` 是后续插件阶段的目标，本阶段按要求报 `unknown shape type`。
+基于 TypeScript（Node.js 22+）的面向对象的插件式 CLI SVG 编辑器及配套 VSCode 扩展。
 
-## 运行
+## 目录结构
 
-需要 Node.js 22 或以上版本。在工程目录执行：
+- `src/kernel/`：稳定内核（`domain`、`application`、`infrastructure`、`cli`、`extension` 四个扩展点接口与注册表），不依赖任何具体插件实现。
+- `src/host/` 与 `src/main.ts`：装配层组合根，支持方式 A（`CodeAssembly` 代码装配）与方式 B（`PluginLoader` + `plugins.config.json` 配置装配），共用 `PluginManager` 事务校验与回滚路径。
+- `plugins/`：独立插件包：
+  - `plugins/builtin-shapes/`：内置六类图形（`rect`、`circle`、`ellipse`、`line`、`text`、`g`）
+  - `plugins/command-stats/`：`stats` 统计命令插件
+  - `plugins/command-dir/`：`dir` 目录查看命令插件（适配器模式）
+  - `plugins/shape-box/`：`box` 复合图形 + `fill`/`label` 属性处理器 + `(box)` 树标签插件
+  - `plugins/tree-star/`：`modified-star` 未保存变更 `*` 树标签插件
+- `vscode-extension/`：VSCode 扩展（`.svg` Explorer `[]` 文件标记与原生 Outline 大纲定位）。
+- `doc/README.md`：完整设计文档、扩展点清单、ADR、重构前后 PlantUML 架构图与 AI 协作记录。
+- `docs/metrics/`：由 `scripts/generate-metrics.mjs` 从 Git 历史自动生成的行数与圈复杂度增量报告。
 
-```sh
+## 快速开始
+
+需要 Node.js 22 或更新版本：
+
+```bash
 npm ci
-npm run cli
-```
-
-首次克隆或解压后必须先运行 `npm ci`，依赖不随源码提交。macOS 用户完成安装后，也可以双击 [启动编辑器.command](启动编辑器.command) 打开终端编辑器。使用 `help` 查看完整命令；启动脚本和命令行均使用本机 Node.js。
-
-命令示例：
-
-```text
-init 800 600
-create g scene
-create rect box 10 20 100 50 #4a90d9 in scene
-create text label 20 50 "开始" in scene
-move scene 30 0
-scale box 2
-tree
-save diagram.svg
-```
-
-也可一次运行演示：
-
-```sh
-npm run cli -- --script examples/flowchart.commands
 npm test
 ```
 
-演示生成 [examples/flowchart.svg](examples/flowchart.svg)，可用浏览器打开。`--script` 在首条错误处停止；普通 REPL 会显示一行 `error:` 后继续读下一条命令。任何文档操作（init/read/save/canvas 修改）执行后，undo/redo 受屏障限制，直到下一条成功编辑。
+### 运行 CLI
 
-## 提交与文档
+```bash
+# 方式 A：代码装配（默认）
+npm run cli
 
-- [doc/README.md](doc/README.md)：指定的架构方案、PlantUML 图、设计模式、依赖规则、变化点、AI 协作记录、一致性自查与质量保证。
-- [doc/QA.md](doc/QA.md)：实际测试结果和按课程会话的验收记录。
-- [doc/requirement-audit.md](doc/requirement-audit.md)：从最初摘要版本修订为完整作业要求的真实记录。
-- [doc/acceptance.md](doc/acceptance.md)：课程要求、实现与验收证据的逐项对照。
-- [doc/DEMO.md](doc/DEMO.md)：演示步骤与设计讲解提纲。
-- [doc/architecture.puml](doc/architecture.puml) 与 [架构图](doc/architecture.svg)：可编辑的 PlantUML 源和由其渲染的 SVG。
+# 方式 B：配置装配（使用仓库根 plugins.config.json）
+npm run cli -- --config plugins.config.json
 
-2026-10-25 在 macOS / Node.js 23.9.0 上复核：严格编译与 57 项测试全部通过，覆盖课程命令会话、异常状态、完整撤销重做及 300 次混合编辑。新增只读文件保存拒绝、失败保存和失败导入的状态保护测试。历史版本已有 Linux、Windows、macOS 的 CI 通过记录；本次修订的远程结果请以 [GitHub 自动验收](https://github.com/zyy182/svg-/actions/workflows/ci.yml) 为准。
+# 禁用所有可选插件（与 Phase 1 final 行为逐字节一致）
+npm run cli -- --no-plugins
 
-Git 历史保留真实阶段提交，远程仓库为 [zyy182/svg-](https://github.com/zyy182/svg-)。最终版使用 `final` 标签；提交前须确认远程 `main` 和 `final` 均指向交付版本，并确保老师能够访问私有仓库。原有提交历史不重写，提交包另含完整 Git bundle 备份。
+# 脚本模式
+npm run cli -- --config plugins.config.json --script doc/transcript/cli-box.txt
+```
+
+### 运行 VSCode 扩展
+
+```bash
+cd vscode-extension
+npm install
+npm test
+code --extensionDevelopmentPath="$(pwd)" "$(pwd)/examples"
+```
+
+### 重新生成代码指标
+
+```bash
+npm run metrics
+```

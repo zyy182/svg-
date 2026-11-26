@@ -1,6 +1,6 @@
 # 代码结构与复杂度指标报告
 
-> 由 [scripts/generate-metrics.mjs](../../scripts/generate-metrics.mjs) 自动从 Git 历史生成（基线标签 `final` @ `cf9e8e1` → 当前 `2a484f3`）。
+> 由 [scripts/generate-metrics.mjs](../../scripts/generate-metrics.mjs) 自动从 Git 历史生成（基线标签 `final` @ `cf9e8e1` → 当前 `9ff1028`）。
 > 统计范围排除 `node_modules/`、`dist/` 与测试文件；VSCode 扩展单独统计，不混入 CLI 重构增量。
 
 ## 1. CLI 代码行数与圈复杂度对比（`final` → 当前）
@@ -8,9 +8,9 @@
 | 分类 | `final` 文件数 | 当前文件数 | `final` 总行数 | 当前总行数 | 行数变化 | `final` 圈复杂度 | 当前圈复杂度 | 圈复杂度增量 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | 内核 | 46 | 51 | 1261 | 2014 | +753 | 558 | 629 | +71 |
-| 装配处 | 1 | 6 | 19 | 610 | +591 | 10 | 144 | +134 |
-| 插件 | 0 | 14 | 0 | 340 | +340 | 0 | 103 | +103 |
-| **CLI 合计** | **47** | **71** | **1280** | **2964** | **+1684** | **568** | **876** | **+308** |
+| 装配处 | 1 | 6 | 19 | 617 | +598 | 10 | 144 | +134 |
+| 插件 | 0 | 33 | 0 | 832 | +832 | 0 | 217 | +217 |
+| **CLI 合计** | **47** | **90** | **1280** | **3463** | **+2183** | **568** | **990** | **+422** |
 
 ## 2. VSCode 扩展独立统计（不计入 CLI 增量）
 
@@ -36,8 +36,27 @@
 | 插件 | `plugins/builtin-shapes/src/Text.ts` | 内置图形插件（Text） | 28 | 13 |
 | 插件 | `plugins/builtin-shapes/src/TextShapeProvider.ts` | 内置图形插件（TextShapeProvider） | 28 | 10 |
 | 插件 | `plugins/builtin-shapes/src/index.ts` | 内置图形插件（index） | 17 | 1 |
+| 插件 | `plugins/command-dir/src/DirCommand.ts` | dir 目录命令插件与适配器（DirCommand） | 53 | 13 |
+| 插件 | `plugins/command-dir/src/DirCommandProvider.ts` | dir 目录命令插件与适配器（DirCommandProvider） | 21 | 5 |
+| 插件 | `plugins/command-dir/src/DirPlugin.ts` | dir 目录命令插件与适配器（DirPlugin） | 15 | 2 |
+| 插件 | `plugins/command-dir/src/DirectoryReader.ts` | dir 目录命令插件与适配器（DirectoryReader） | 14 | 1 |
+| 插件 | `plugins/command-dir/src/NodeFsDirectoryAdapter.ts` | dir 目录命令插件与适配器（NodeFsDirectoryAdapter） | 32 | 9 |
+| 插件 | `plugins/command-dir/src/index.ts` | dir 目录命令插件与适配器（index） | 9 | 1 |
+| 插件 | `plugins/command-stats/src/StatsCommand.ts` | stats 统计命令插件（StatsCommand） | 39 | 8 |
+| 插件 | `plugins/command-stats/src/StatsCommandProvider.ts` | stats 统计命令插件（StatsCommandProvider） | 17 | 4 |
+| 插件 | `plugins/command-stats/src/StatsPlugin.ts` | stats 统计命令插件（StatsPlugin） | 11 | 1 |
+| 插件 | `plugins/command-stats/src/index.ts` | stats 统计命令插件（index） | 7 | 1 |
+| 插件 | `plugins/shape-box/src/BoxAttributeHandler.ts` | box 复合图形/属性/标签插件（BoxAttributeHandler） | 32 | 10 |
+| 插件 | `plugins/shape-box/src/BoxPlugin.ts` | box 复合图形/属性/标签插件（BoxPlugin） | 16 | 3 |
+| 插件 | `plugins/shape-box/src/BoxShape.ts` | box 复合图形/属性/标签插件（BoxShape） | 46 | 13 |
+| 插件 | `plugins/shape-box/src/BoxShapeProvider.ts` | box 复合图形/属性/标签插件（BoxShapeProvider） | 72 | 14 |
+| 插件 | `plugins/shape-box/src/BoxTypeDecorator.ts` | box 复合图形/属性/标签插件（BoxTypeDecorator） | 14 | 4 |
+| 插件 | `plugins/shape-box/src/index.ts` | box 复合图形/属性/标签插件（index） | 9 | 1 |
+| 插件 | `plugins/tree-star/src/ModifiedStarDecorator.ts` | modified-star 树标签插件（ModifiedStarDecorator） | 66 | 21 |
+| 插件 | `plugins/tree-star/src/TreeStarPlugin.ts` | modified-star 树标签插件（TreeStarPlugin） | 13 | 2 |
+| 插件 | `plugins/tree-star/src/index.ts` | modified-star 树标签插件（index） | 6 | 1 |
 | 装配处 | `src/host/AppHost.ts` | 宿主组合根工厂，装配内核与双模式插件 | 105 | 7 |
-| 装配处 | `src/host/CodeAssembly.ts` | 方式 A 顶层代码装配入口 | 57 | 9 |
+| 装配处 | `src/host/CodeAssembly.ts` | 方式 A 顶层代码装配入口 | 64 | 9 |
 | 装配处 | `src/host/PluginLoader.ts` | 方式 B 配置驱动动态插件加载器 | 201 | 53 |
 | 装配处 | `src/host/PluginManager.ts` | 统一插件激活、清单校验、防重与回滚管理器 | 146 | 45 |
 | 装配处 | `src/host/StagedPluginContext.ts` | 事务性暂存插件注册上下文 | 47 | 12 |

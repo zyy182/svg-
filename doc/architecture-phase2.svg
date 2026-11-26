@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="720" viewBox="0 0 1120 720">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+    <marker id="impl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#ffffff" stroke="#0f766e" stroke-width="1.5"/>
+    </marker>
+    <style>
+      .title { font: 700 20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .pkg-title { font: 700 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1e293b; }
+      .box-title { font: 600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .box-sub { font: 400 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+      .edge { stroke: #334155; stroke-width: 1.5; fill: none; marker-end: url(#arrow); }
+      .impl-edge { stroke: #0f766e; stroke-width: 1.5; stroke-dasharray: 5,4; fill: none; marker-end: url(#impl); }
+      .legend { font: 400 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #334155; }
+    </style>
+  </defs>
+
+  <rect width="1120" height="720" fill="#f8fafc"/>
+  <text x="560" y="34" text-anchor="middle" class="title">PJ1 Phase 2 — 插件式分层架构与依赖反转总览</text>
+
+  <!-- Host Layer -->
+  <rect x="30" y="55" width="1060" height="125" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="46" y="77" class="pkg-title">装配层 Host &amp; Assembly（src/host + src/main.ts）— 唯一组合根，方式 A 与方式 B 共用 PluginManager</text>
+
+  <rect x="50" y="92" width="150" height="68" rx="6" fill="#ffffff" stroke="#60a5fa"/>
+  <text x="125" y="118" text-anchor="middle" class="box-title">main.ts</text>
+  <text x="125" y="138" text-anchor="middle" class="box-sub">CLI 参数解析 / 入口</text>
+
+  <rect x="235" y="92" width="175" height="68" rx="6" fill="#ffffff" stroke="#60a5fa"/>
+  <text x="322" y="118" text-anchor="middle" class="box-title">AppHost</text>
+  <text x="322" y="138" text-anchor="middle" class="box-sub">组合根工厂（装配内核与宿主）</text>
+
+  <rect x="450" y="92" width="175" height="68" rx="6" fill="#ffffff" stroke="#60a5fa"/>
+  <text x="537" y="118" text-anchor="middle" class="box-title">CodeAssembly (方式 A)</text>
+  <text x="537" y="138" text-anchor="middle" class="box-sub">唯一顶层代码装配文件</text>
+
+  <rect x="655" y="92" width="195" height="68" rx="6" fill="#ffffff" stroke="#60a5fa"/>
+  <text x="752" y="118" text-anchor="middle" class="box-title">PluginLoader (方式 B)</text>
+  <text x="752" y="138" text-anchor="middle" class="box-sub">动态解析 plugins.config.json</text>
+
+  <rect x="880" y="92" width="190" height="68" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="975" y="118" text-anchor="middle" class="box-title">PluginManager</text>
+  <text x="975" y="138" text-anchor="middle" class="box-sub">Staged 校验 / 防重 / 失败回滚</text>
+
+  <line x1="200" y1="126" x2="233" y2="126" class="edge"/>
+  <line x1="410" y1="114" x2="448" y2="114" class="edge"/>
+  <path d="M 410 142 L 430 142 L 430 168 L 752 168 L 752 162" class="edge"/>
+  <line x1="625" y1="126" x2="653" y2="126" stroke="none"/>
+  <path d="M 537 92 L 537 83 L 975 83 L 975 90" class="edge"/>
+  <line x1="850" y1="126" x2="878" y2="126" class="edge"/>
+
+  <!-- Kernel Layer -->
+  <rect x="30" y="205" width="1060" height="270" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="46" y="227" class="pkg-title">稳定内核 Kernel（src/kernel）— 只依赖抽象与四个扩展点接口，零具体插件依赖</text>
+
+  <!-- Four Extension Points -->
+  <rect x="50" y="242" width="1020" height="92" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.5"/>
+  <text x="66" y="262" class="pkg-title">扩展点接口与注册表（src/kernel/extension）</text>
+
+  <rect x="68" y="272" width="225" height="50" rx="6" fill="#ccfbf1" stroke="#0f766e"/>
+  <text x="180" y="292" text-anchor="middle" class="box-title">«interface» ShapeProvider</text>
+  <text x="180" y="310" text-anchor="middle" class="box-sub">ShapeRegistry（创建 / SVG 读回）</text>
+
+  <rect x="312" y="272" width="225" height="50" rx="6" fill="#ccfbf1" stroke="#0f766e"/>
+  <text x="424" y="292" text-anchor="middle" class="box-title">«interface» CommandProvider</text>
+  <text x="424" y="310" text-anchor="middle" class="box-sub">CommandRegistry + Command 基类</text>
+
+  <rect x="556" y="272" width="235" height="50" rx="6" fill="#ccfbf1" stroke="#0f766e"/>
+  <text x="673" y="292" text-anchor="middle" class="box-title">«interface» AttributeHandler</text>
+  <text x="673" y="310" text-anchor="middle" class="box-sub">AttributeHandlerRegistry（优先级/冲突）</text>
+
+  <rect x="810" y="272" width="242" height="50" rx="6" fill="#ccfbf1" stroke="#0f766e"/>
+  <text x="931" y="292" text-anchor="middle" class="box-title">«interface» TreeDecorator</text>
+  <text x="931" y="310" text-anchor="middle" class="box-sub">TreeDecoratorRegistry + TreeRenderer</text>
+
+  <!-- Core Sublayers -->
+  <rect x="50" y="352" width="240" height="106" rx="6" fill="#ffffff" stroke="#22c55e"/>
+  <text x="170" y="376" text-anchor="middle" class="box-title">domain</text>
+  <text x="170" y="396" text-anchor="middle" class="box-sub">Shape / CompositeShape / Document</text>
+  <text x="170" y="414" text-anchor="middle" class="box-sub">ShapeContainer（不变量保护钩子）</text>
+  <text x="170" y="432" text-anchor="middle" class="box-sub">ValueRules / AffineTransform</text>
+
+  <rect x="315" y="352" width="250" height="106" rx="6" fill="#ffffff" stroke="#22c55e"/>
+  <text x="440" y="376" text-anchor="middle" class="box-title">application</text>
+  <text x="440" y="396" text-anchor="middle" class="box-sub">DocumentSession + SessionEvent 总线</text>
+  <text x="440" y="414" text-anchor="middle" class="box-sub">EditCommand（Memento 事务回滚）</text>
+  <text x="440" y="432" text-anchor="middle" class="box-sub">CommandHistory + 20 内置命令</text>
+
+  <rect x="590" y="352" width="225" height="106" rx="6" fill="#ffffff" stroke="#22c55e"/>
+  <text x="702" y="376" text-anchor="middle" class="box-title">cli</text>
+  <text x="702" y="396" text-anchor="middle" class="box-sub">Cli / Tokenizer / Arguments</text>
+  <text x="702" y="414" text-anchor="middle" class="box-sub">CommandRegistry（纯分派）</text>
+  <text x="702" y="432" text-anchor="middle" class="box-sub">BuiltinCommandRegistrar</text>
+
+  <rect x="840" y="352" width="230" height="106" rx="6" fill="#ffffff" stroke="#22c55e"/>
+  <text x="955" y="376" text-anchor="middle" class="box-title">infrastructure</text>
+  <text x="955" y="396" text-anchor="middle" class="box-sub">SvgCodec（委托 ShapeRegistry）</text>
+  <text x="955" y="414" text-anchor="middle" class="box-sub">SvgElement（实现 SvgElementView）</text>
+  <text x="955" y="432" text-anchor="middle" class="box-sub">SvgFileStore（UTF-8 / 原子写）</text>
+
+  <!-- Host to Kernel arrows -->
+  <path d="M 975 160 L 975 240" class="edge"/>
+
+  <!-- Plugins Layer -->
+  <rect x="30" y="505" width="1060" height="150" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <text x="46" y="527" class="pkg-title">独立插件层 Plugins（plugins/*）— 全部反向依赖内核公开接口，互不依赖，支持独立测试</text>
+
+  <rect x="50" y="544" width="190" height="94" rx="6" fill="#ffffff" stroke="#f59e0b"/>
+  <text x="145" y="566" text-anchor="middle" class="box-title">builtin-shapes</text>
+  <text x="145" y="586" text-anchor="middle" class="box-sub">rect / circle / ellipse</text>
+  <text x="145" y="604" text-anchor="middle" class="box-sub">line / text / g</text>
+  <text x="145" y="622" text-anchor="middle" class="box-sub">实现 6 个 ShapeProvider</text>
+
+  <rect x="256" y="544" width="185" height="94" rx="6" fill="#ffffff" stroke="#f59e0b"/>
+  <text x="348" y="566" text-anchor="middle" class="box-title">command-stats</text>
+  <text x="348" y="586" text-anchor="middle" class="box-sub">StatsCommand</text>
+  <text x="348" y="604" text-anchor="middle" class="box-sub">StatsCommandProvider</text>
+  <text x="348" y="622" text-anchor="middle" class="box-sub">实现 CommandProvider</text>
+
+  <rect x="457" y="544" width="210" height="94" rx="6" fill="#ffffff" stroke="#f59e0b"/>
+  <text x="562" y="566" text-anchor="middle" class="box-title">command-dir</text>
+  <text x="562" y="586" text-anchor="middle" class="box-sub">DirCommand（Client）</text>
+  <text x="562" y="604" text-anchor="middle" class="box-sub">DirectoryReader（Target）</text>
+  <text x="562" y="622" text-anchor="middle" class="box-sub">NodeFsDirectoryAdapter</text>
+
+  <rect x="683" y="544" width="205" height="94" rx="6" fill="#ffffff" stroke="#f59e0b"/>
+  <text x="785" y="566" text-anchor="middle" class="box-title">shape-box</text>
+  <text x="785" y="586" text-anchor="middle" class="box-sub">BoxShapeProvider (box)</text>
+  <text x="785" y="604" text-anchor="middle" class="box-sub">BoxAttributeHandler (fill/label)</text>
+  <text x="785" y="622" text-anchor="middle" class="box-sub">BoxTypeDecorator ((box))</text>
+
+  <rect x="904" y="544" width="166" height="94" rx="6" fill="#ffffff" stroke="#f59e0b"/>
+  <text x="987" y="566" text-anchor="middle" class="box-title">tree-star</text>
+  <text x="987" y="586" text-anchor="middle" class="box-sub">ModifiedStarDecorator</text>
+  <text x="987" y="604" text-anchor="middle" class="box-sub">订阅 SessionEvent</text>
+  <text x="987" y="622" text-anchor="middle" class="box-sub">实例隔离状态机 (*)</text>
+
+  <!-- Inversion of Dependency arrows (Plugins -> Kernel Extension Interfaces) -->
+  <path d="M 145 544 L 145 488 L 180 488 L 180 324" class="impl-edge"/>
+  <path d="M 348 544 L 348 488 L 405 488 L 405 324" class="impl-edge"/>
+  <path d="M 562 544 L 562 492 L 445 492 L 445 324" class="impl-edge"/>
+  <path d="M 785 544 L 785 492 L 673 492 L 673 324" class="impl-edge"/>
+  <path d="M 987 544 L 987 488 L 931 488 L 931 324" class="impl-edge"/>
+
+  <!-- Legend -->
+  <line x1="40" y1="686" x2="82" y2="686" class="edge"/>
+  <text x="92" y="690" class="legend">装配 / 调用依赖</text>
+  <line x1="220" y1="686" x2="262" y2="686" class="impl-edge"/>
+  <text x="272" y="690" class="legend">实现内核扩展点接口（依赖反转 DIP：插件指向内核，内核零插件依赖）</text>
+  <text x="1080" y="690" text-anchor="end" class="legend">源码：doc/architecture-phase2.puml</text>
+</svg>

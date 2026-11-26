@@ -1,0 +1,93 @@
+@startuml
+title PJ1 Phase 2 — Plugin-Based Architecture (Kernel / Host / Plugins)
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+
+package "Host & Assembly (src/host + src/main.ts)" {
+  component "main.ts\n(CLI Entry)" as Main
+  component "AppHost\n(Composition Root)" as AppHost
+  component "CodeAssembly\n(Method A)" as CodeAsm
+  component "PluginLoader\n(Method B: plugins.config.json)" as Loader
+  component "PluginManager\n(Staged Validation & Rollback)" as Manager
+}
+
+package "Kernel (src/kernel) — Stable Core, Zero Concrete Plugin Imports" {
+  package "extension (4 Extension Points + Registries)" {
+    interface ShapeProvider
+    interface CommandProvider
+    interface TreeDecorator
+    interface AttributeHandler
+    component ShapeRegistry
+    component AttributeHandlerRegistry
+    component TreeDecoratorRegistry
+    component TreeRenderer
+  }
+  package "domain" {
+    component "Document / Shape / CompositeShape" as Domain
+    component "ValueRules / AffineTransform" as Rules
+  }
+  package "application" {
+    component "DocumentSession\n(SessionEvent Bus)" as Session
+    component "Command / EditCommand / History" as CmdBase
+    component "Builtin Commands" as BuiltinCmds
+  }
+  package "cli" {
+    component Cli
+    component CommandRegistry
+    component BuiltinCommandRegistrar
+  }
+  package "infrastructure" {
+    component SvgFileStore
+    component SvgCodec
+  }
+}
+
+package "Plugins (plugins/*) — Independent Packages" {
+  component "builtin-shapes\n(rect, circle, ellipse,\nline, text, g)" as PShapes
+  component "command-stats\n(stats)" as PStats
+  component "command-dir\n(dir + DirectoryReader /\nNodeFsDirectoryAdapter)" as PDir
+  component "shape-box\n(box + box-attributes +\nbox-type-label)" as PBox
+  component "tree-star\n(modified-star)" as PStar
+}
+
+Main --> AppHost
+AppHost --> CodeAsm
+AppHost --> Loader
+AppHost --> Manager
+CodeAsm --> Manager
+Loader --> Manager
+Manager --> ShapeRegistry
+Manager --> CommandRegistry
+Manager --> TreeDecoratorRegistry
+Manager --> AttributeHandlerRegistry
+Manager --> Session
+
+Cli --> CommandRegistry
+Cli --> Session
+CommandRegistry --> CommandProvider
+BuiltinCommandRegistrar ..> CommandRegistry
+BuiltinCmds --> Domain
+BuiltinCmds --> ShapeRegistry
+BuiltinCmds --> AttributeHandlerRegistry
+BuiltinCmds --> TreeRenderer
+SvgFileStore --> SvgCodec
+SvgCodec --> ShapeRegistry
+ShapeRegistry --> ShapeProvider
+AttributeHandlerRegistry --> AttributeHandler
+TreeDecoratorRegistry --> TreeDecorator
+TreeRenderer --> TreeDecoratorRegistry
+
+PShapes ..|> ShapeProvider
+PStats ..|> CommandProvider
+PDir ..|> CommandProvider
+PBox ..|> ShapeProvider
+PBox ..|> AttributeHandler
+PBox ..|> TreeDecorator
+PStar ..|> TreeDecorator
+PStar ..> Session : subscribes SessionEvent
+
+note bottom of Loader
+Dynamic module resolution only;
+zero static plugin imports or switches.
+end note
+@enduml

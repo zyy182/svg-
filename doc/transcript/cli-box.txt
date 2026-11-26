@@ -1,0 +1,18 @@
+# Phase 1 §6.1 版本 B：使用 box 图形插件构建流程图
+init 800 600
+create g flowchart
+create box n1 120 100 160 60 "开始" in flowchart
+create box n2 520 100 160 60 "处理数据" in flowchart
+create line arrow1 280 130 520 130 black in flowchart
+set n1 fill #4a90d9
+set n2 fill #f5a623
+tree
+move n2 0 100
+undo
+set n2 label "处理数据 v2"
+undo
+redo
+ungroup n1
+delete n1-rect
+tree
+stats

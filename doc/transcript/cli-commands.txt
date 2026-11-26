@@ -1,0 +1,12 @@
+# 新增命令插件会话：dir（无文档可用）、help、stats、box 与 tree 装饰并存
+dir
+help
+init 800 600
+stats
+create g scene
+create box node1 100 80 140 50 "节点一" in scene
+create circle dot 300 105 15 #4a90d9 in scene
+set node1 fill #f5a623
+stats
+tree
+dir
