@@ -25,14 +25,21 @@ code --extensionDevelopmentPath="$(pwd)" "$(pwd)/examples"
 
 或在 VSCode 中打开 `vscode-extension/` 目录后按 `F5`（已提供 [`.vscode/launch.json`](../vscode-extension/.vscode/launch.json)）。
 
-### 1.2 验证结果与截图说明
+### 1.2 真实运行截图与验证结果
+
+![SVG 文件标记的真实运行效果](images/vscode-svg-badge.png)
+
+*图 1.1：VSCode Extension Development Host 中，Explorer 里 `example.svg` 右侧显示 `[]` 标记，而普通文本文件 `plain.txt` 与同名目录 `folder.svg/` 均未附加标记，实际文件名与内容保持不变。*
+
+![SVG 大纲与源码定位的真实运行效果](images/vscode-svg-outline.png)
+
+*图 1.2：以文本编辑器打开 `example.svg` 后，左下角原生 Outline 视图展示完整嵌套层级（`svg → g#flow → rect#start / g#nested → text, circle#dot`），无 `id` 的 `<text>` 显示为 `text`；点击 `rect#start` 后编辑器精确定位至第 3 行（`Ln 3, Col 5`）且面包屑同步更新。*
 
 - **独立单元测试**（[`vscode-extension/test/extension.test.ts`](../vscode-extension/test/extension.test.ts)）：5/5 通过，覆盖大小写 `.svg`、同名目录 `folder.svg/`、非 SVG 文件、嵌套分组、无 id 元素、编辑动态更新、10 种不完整/非法 XML 容错、注释/CDATA/CRLF 处理。
 - **真实 VSCode Extension Host 集成测试**（[`vscode-extension/test/vscode-host-runner.js`](../vscode-extension/test/vscode-host-runner.js)）：在本机真实 VSCode 进程中执行 `code --wait --disable-extensions --extensionDevelopmentPath=... --extensionTestsPath=... examples` 通过：
   - 验证 `SvgFileDecorationProvider.provideFileDecoration` 对 `example.svg` 返回 `badge="[]"`, `propagate=false`，对 `plain.txt` 和目录 `folder.svg/` 返回 `undefined`；
   - 验证原生命令 `vscode.executeDocumentSymbolProvider` 对 `example.svg` 返回 `svg -> g#flow -> [rect#start (line 2), g#nested -> [text, circle#dot]]`；
   - 验证实时编辑破坏 XML 时返回空数组 `[]` 不崩溃，恢复合法编辑后大纲立即刷新为 `svg -> [rect#added]`。
-- **GUI 截图说明**：本机非交互式终端无 macOS 屏幕录制权限，无法从命令行调用 `screencapture` 截取桌面窗口；已在 [`vscode-extension/examples/`](../vscode-extension/examples/) 准备好演示夹具，执行上述 `code --extensionDevelopmentPath=...` 或按 `F5` 即可直接查看并截取 Explorer `[]` 标记与 Outline 定位界面。
 
 ### 1.3 VSCode 与插件的职责及注册/回调机制（A.3）
 

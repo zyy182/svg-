@@ -26,5 +26,5 @@ code --extensionDevelopmentPath="$(pwd)" "$(pwd)/examples"
 1. 在 VSCode 中打开 `vscode-extension` 目录。
 2. 按 `F5` 启动 Extension Development Host。
 3. 在新窗口中打开 `vscode-extension/examples` 目录：
-   - 在 Explorer 中观察 `example.svg` 右侧出现 `[]`，而 `plain.txt` 与目录无此标记。
-   - 打开 `example.svg`，在左侧底部展开「Outline / 大纲」视图，点击 `rect#start` 观察编辑器高亮定位到第 3 行；编辑或临时删去闭合标签验证动态更新与容错清空。
+   - 在 Explorer 中观察 `example.svg` 右侧出现 `[]`，而 `plain.txt` 与目录 `folder.svg/` 无此标记。
+   - 以文本编辑器打开 `example.svg`（若新版 VSCode 默认打开为 Image Preview，右键选择 `Open With... -> Text Editor` 或配置 `"workbench.editorAssociations": { "*.svg": "default" }`），在左侧底部展开「Outline / 大纲」视图，点击 `rect#start` 观察编辑器高亮定位到第 3 行；编辑或临时删去闭合标签验证动态更新与容错清空。
