@@ -1,0 +1,17 @@
+{
+  "name": "@svgframe/plugin-shape-box",
+  "version": "2.0.0",
+  "private": true,
+  "main": "../../dist/plugins/shape-box/src/index.js",
+  "contributes": {
+    "shapes": [
+      "box"
+    ],
+    "attributes": [
+      "box-attributes"
+    ],
+    "decorators": [
+      "box-type-label"
+    ]
+  }
+}
