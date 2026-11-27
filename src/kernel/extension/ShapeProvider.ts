@@ -36,6 +36,8 @@ export interface ShapeProvider {
   readonly helpSyntax: string;
   /** SVG 反序列化匹配优先级：复合标记（如 data-kind）高于普通标签（默认 0）。 */
   readonly svgMatchPriority?: number;
+  /** 标记该提供者是否为 Document.group() 所使用的默认分组容器提供者。 */
+  readonly isDefaultGroup?: boolean;
   /** 根据 CLI 参数创建图形对象。 */
   create(id: string, args: readonly string[], context: ShapeCreateContext): Shape;
   /** 判断是否负责反序列化给定的 SVG 元素。 */

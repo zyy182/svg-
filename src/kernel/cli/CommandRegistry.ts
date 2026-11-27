@@ -8,11 +8,12 @@ import { TreeRenderer } from "../extension/TreeRenderer";
 import { Arguments } from "./Arguments";
 
 /**
- * 纯命令注册表（内核侧）：仅依赖 CommandProvider 接口，不硬编码具体内置或插件命令。
+ * 纯命令注册表（内核侧）：仅依赖 CommandProvider 接口，不硬编码具体内置或插件命令文案。
  */
 export class CommandRegistry {
   private readonly providers = new Map<string, CommandProvider>();
   private readonly context: CommandContext;
+  private helpFooter = "";
 
   constructor(
     private readonly session: DocumentSession,
@@ -31,10 +32,13 @@ export class CommandRegistry {
     };
   }
 
+  /** 由装配层注入可选帮助页尾说明，保持内核注册表与具体命令语法解耦。 */
+  setHelpFooter(footer: string): void {
+    this.helpFooter = footer;
+  }
+
   register(provider: CommandProvider): void {
-    if (!provider || typeof provider.name !== "string" || !provider.name.trim()) {
-      throw new EditorError("invalid command provider: missing name");
-    }
+    this.validateProvider(provider);
     if (this.providers.has(provider.name)) {
       throw new EditorError(`duplicate registration: commands/${provider.name}`);
     }
@@ -59,9 +63,27 @@ export class CommandRegistry {
   help(): string {
     const commandLines = [...this.providers.values()].map(item => item.syntax).join("\n");
     const shapeLines = this.shapeRegistry.all().map(item => item.helpSyntax).join("\n");
-    return `${commandLines}\n\n${shapeLines}\n` +
-      "All create forms accept a trailing in <containerId>. IDs are mandatory and case-sensitive.\n" +
-      "set: fill, stroke, stroke-width, type geometry; text content uses text.\n" +
-      "Comments begin with # at the start of a line. IO commands block undo/redo until the next edit.";
+    const sections = [commandLines];
+    const tail = [shapeLines, this.helpFooter].filter(Boolean).join("\n");
+    if (tail) sections.push(tail);
+    return sections.join("\n\n");
+  }
+
+  private validateProvider(provider: CommandProvider): void {
+    if (!provider || typeof provider !== "object") {
+      throw new EditorError("invalid command provider: expected object");
+    }
+    if (typeof provider.name !== "string" || !provider.name.trim()) {
+      throw new EditorError("invalid command provider: missing name");
+    }
+    if (typeof provider.syntax !== "string" || !provider.syntax.trim()) {
+      throw new EditorError(`invalid command provider '${provider.name}': missing syntax`);
+    }
+    if (typeof provider.needsDocument !== "boolean") {
+      throw new EditorError(`invalid command provider '${provider.name}': needsDocument must be boolean`);
+    }
+    if (typeof provider.create !== "function") {
+      throw new EditorError(`invalid command provider '${provider.name}': missing create method`);
+    }
   }
 }

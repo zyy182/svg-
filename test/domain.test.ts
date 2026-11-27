@@ -4,6 +4,7 @@ import { Group } from "../plugins/builtin-shapes/src/Group";
 import { Rect } from "../plugins/builtin-shapes/src/Rect";
 import { Circle } from "../plugins/builtin-shapes/src/Circle";
 import { Text } from "../plugins/builtin-shapes/src/Text";
+import { TreeRenderer } from "../src/kernel/extension/TreeRenderer";
 import { createBuiltinShapeRegistry, createTestDocument } from "./helpers/TestFactory";
 
 test("factory creates the six built-in types and rejects Phase 2 types", () => {
@@ -95,9 +96,10 @@ test("clone preserves runtime types, ownership, text and presentation independen
 });
 
 test("tree shows branches, geometry and subtrees; show identifies the parent", () => {
-  const doc = createTestDocument(400, 300); doc.add(new Group("g")); doc.add(new Circle("c", 1, 2, 3), "g");
-  assert.match(doc.tree(), /^svg \(400x300\)\n└── g#g\n    └── circle#c  cx=1 cy=2 r=3$/);
-  assert.equal(doc.tree("c"), "circle#c  cx=1 cy=2 r=3"); assert.match(doc.find("c").show(), /parent=g#g/);
+  const doc = createTestDocument(400, 300), renderer = new TreeRenderer();
+  doc.add(new Group("g")); doc.add(new Circle("c", 1, 2, 3), "g");
+  assert.match(renderer.render(doc), /^svg \(400x300\)\n└── g#g\n    └── circle#c  cx=1 cy=2 r=3$/);
+  assert.equal(renderer.render(doc, "c"), "circle#c  cx=1 cy=2 r=3"); assert.match(doc.find("c").show(), /parent=g#g/);
 });
 
 test("SVG IDs are case-sensitive and numeric constraints reject invalid syntax", () => {

@@ -1,0 +1,2 @@
+error: cannot ungroup box: n1
+error: cannot remove required child n1-rect from box n1

@@ -7,6 +7,7 @@ import { AppHost } from "../src/host/AppHost";
 import { PluginLoader } from "../src/host/PluginLoader";
 import type { AttributeContext, AttributeHandler } from "../src/kernel/extension/AttributeHandler";
 import type { Shape } from "../src/kernel/domain/Shape";
+import type { ShapeProvider } from "../src/kernel/extension/ShapeProvider";
 import { MemoryStore } from "./helpers/MemoryStore";
 
 test("four extension points provide safe default behavior when optional plugins are disabled", () => {
@@ -21,7 +22,7 @@ test("four extension points provide safe default behavior when optional plugins 
   assert.throws(() => app.cli.execute("dir"), { message: "unknown command: dir" });
 });
 
-test("AttributeHandler priority selection, tie rejection, and partial-mutation rollback preserve document and history", () => {
+test("AttributeHandler priority, tie rejection, partial rollback, recursion guard, read() error wrapping and fallback feedback", () => {
   const app = new AppHost().create({ store: new MemoryStore(), disableOptionalPlugins: true });
   app.cli.execute("init");
   app.cli.execute("create g grp");
@@ -30,7 +31,7 @@ test("AttributeHandler priority selection, tie rejection, and partial-mutation r
   app.cli.execute("move r1 5 0");
   app.cli.execute("undo");
 
-  // 注册一个在部分修改 r1 后抛错的处理器，验证整个事务回滚且不转入默认处理
+  // 1. 部分修改后抛错：完整回滚且不转入默认处理，保留 undo/redo 历史
   class PartialFailHandler implements AttributeHandler {
     get name(): string { return "partial-fail"; }
     handles(shape: Shape, attr: string): boolean { return shape.id === "grp" && attr === "theme"; }
@@ -48,11 +49,42 @@ test("AttributeHandler priority selection, tie rejection, and partial-mutation r
   assert.deepEqual(app.session.historyCounts, beforeHistory);
   assert.equal(app.session.requireDocument().find("r1").attribute("fill"), "blue");
 
-  // 验证 redo 分支依然完好
+  // redo 分支完好
   app.cli.execute("redo");
   assert.equal(app.session.requireDocument().find("r1").attribute("x"), "5");
 
-  // 验证多处理器优先级与平局冲突规则
+  // 2. 重入保护：处理器向自身递归委托时报错并回滚
+  class RecursiveHandler implements AttributeHandler {
+    get name(): string { return "recursive"; }
+    handles(shape: Shape, attr: string): boolean { return shape.id === "r1" && attr === "loop"; }
+    apply(shape: Shape, attr: string, value: string, ctx: AttributeContext): void {
+      ctx.setShapeAttribute(shape.id, attr, value);
+    }
+  }
+  app.attributeRegistry.register(new RecursiveHandler());
+  assert.throws(() => app.cli.execute("set r1 loop x"), /recursive attribute delegation detected on r1\.loop/);
+
+  // 3. read() 抛非 EditorError 时被包装为 EditorError，不崩溃进程；只写处理器无 read() 时不输出 undefined
+  class BadReadHandler implements AttributeHandler {
+    get name(): string { return "bad-read"; }
+    handles(shape: Shape, attr: string): boolean { return shape.id === "r2" && attr === "broken-read"; }
+    apply(shape: Shape, _attr: string, value: string): void { shape.set("fill", value); }
+    read(): string { throw new Error("read exploded"); }
+  }
+  class WriteOnlyVirtualHandler implements AttributeHandler {
+    get name(): string { return "write-only"; }
+    handles(shape: Shape, attr: string): boolean { return shape.id === "r2" && attr === "alias-color"; }
+    apply(shape: Shape, _attr: string, value: string): void { shape.set("fill", value); }
+  }
+  app.attributeRegistry.register(new BadReadHandler());
+  app.attributeRegistry.register(new WriteOnlyVirtualHandler());
+  assert.throws(() => app.cli.execute("set r2 broken-read pink"), /attribute handler 'bad-read' failed: read exploded/);
+  assert.equal(app.session.requireDocument().find("r2").attribute("fill"), "green");
+  assert.equal(app.cli.execute("set r2 alias-color teal"), 'rect#r2 updated: alias-color="teal"');
+  app.cli.execute("undo");
+  assert.equal(app.session.requireDocument().find("r2").attribute("fill"), "green");
+
+  // 4. 多处理器优先级与平局冲突规则
   class LowPriorityHandler implements AttributeHandler {
     get name(): string { return "low-fill"; }
     get priority(): number { return 1; }
@@ -74,7 +106,6 @@ test("AttributeHandler priority selection, tie rejection, and partial-mutation r
   app.cli.execute("undo");
   assert.equal(app.session.requireDocument().find("r2").attribute("fill"), "green");
 
-  // 注册同最高优先级处理器 -> 显式报冲突错误，防止未定义覆盖
   class TiedPriorityHandler implements AttributeHandler {
     get name(): string { return "tied-fill"; }
     get priority(): number { return 10; }
@@ -86,10 +117,56 @@ test("AttributeHandler priority selection, tie rejection, and partial-mutation r
   assert.equal(app.session.requireDocument().find("r2").attribute("fill"), "green");
 });
 
-test("PluginLoader handles all four failure modes, invalid config, duplicates, options, enabled=false and rollback", () => {
+test("ShapeRegistry tie rejection, TreeRenderer error wrapping, and post-commit unsubscribe work cleanly", () => {
+  const app = new AppHost().create({ store: new MemoryStore(), disableOptionalPlugins: true });
+
+  // 1. 两个同优先级 ShapeProvider 同时匹配同一 SVG 标签 -> 显式报冲突，不静默覆盖
+  const dupMatch: ShapeProvider = {
+    name: "rect-alt",
+    helpSyntax: "create rect-alt <id>",
+    svgMatchPriority: 0,
+    create: () => { throw new Error("unused"); },
+    matchesSvg: tag => tag === "rect",
+    fromSvg: () => { throw new Error("unused"); },
+  };
+  app.shapeRegistry.register(dupMatch);
+  assert.throws(
+    () => app.codec.parse('<svg><rect id="r1" width="10" height="10"/></svg>'),
+    /ambiguous SVG shape providers for <rect>: rect, rect-alt/,
+  );
+
+  // 2. TreeDecorator 抛普通 Error 被包装为 EditorError，不崩溃 CLI
+  app.decoratorRegistry.register({
+    name: "throwing-decorator",
+    decorate: () => { throw new Error("decorator boom"); },
+  });
+  app.cli.execute("init");
+  assert.throws(() => app.cli.execute("tree"), /tree decorator 'throwing-decorator' failed: decorator boom/);
+
+  // 3. StagedPluginContext.onSessionEvent 返回的退订函数在提交后依然生效
+  let eventCount = 0;
+  let unsubscribe: (() => void) | undefined;
+  const ok = app.pluginManager.activatePlugin({
+    name: "sub-test",
+    contributes: {},
+    plugin: {
+      activate(ctx) {
+        unsubscribe = ctx.onSessionEvent(() => { eventCount++; });
+      },
+    },
+  });
+  assert.equal(ok, true);
+  app.cli.execute("init");
+  assert.equal(eventCount, 1);
+  unsubscribe!();
+  app.cli.execute("init");
+  assert.equal(eventCount, 1);
+});
+
+test("PluginLoader handles all failure modes, invalid config keys, class export, npm packages with exports, and contract validation", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "svg-plugin-loader-"));
   try {
-    // 1. 正常插件（接收 options 并注册一个装饰器）
+    // 1. 正常插件（接收 options 并导出类而非实例，测试类默认导出兼容）
     const okDir = path.join(dir, "plugin-ok");
     fs.mkdirSync(okDir);
     fs.writeFileSync(path.join(okDir, "package.json"), JSON.stringify({
@@ -98,27 +175,44 @@ test("PluginLoader handles all four failure modes, invalid config, duplicates, o
       contributes: { decorators: ["ok-tag"] },
     }));
     fs.writeFileSync(path.join(okDir, "index.js"), `
-      exports.default = {
+      class OkPlugin {
         activate(ctx, options) {
           const suffix = (options && options.suffix) || "[OK]";
           ctx.registerTreeDecorator({ name: "ok-tag", decorate: ({ shape }) => shape ? suffix : undefined });
         }
+      }
+      exports.default = OkPlugin;
+    `);
+
+    // 2. 放置于 node_modules/@scope/pkg-exports 的包名插件（使用 exports 封锁 ./package.json）
+    const scopedDir = path.join(dir, "node_modules", "@svgtest", "pkg-exports");
+    fs.mkdirSync(path.join(scopedDir, "dist"), { recursive: true });
+    fs.writeFileSync(path.join(scopedDir, "package.json"), JSON.stringify({
+      name: "@svgtest/pkg-exports",
+      exports: { ".": "./dist/entry.js" },
+      contributes: { decorators: ["scoped-tag"] },
+    }));
+    fs.writeFileSync(path.join(scopedDir, "dist", "entry.js"), `
+      exports.default = {
+        activate(ctx) {
+          ctx.registerTreeDecorator({ name: "scoped-tag", order: 50, decorate: ({ shape }) => shape ? "[NPM]" : undefined });
+        }
       };
     `);
 
-    // 2. 禁用插件（即使代码抛错也不应被加载）
+    // 3. 禁用插件
     const disabledDir = path.join(dir, "plugin-disabled");
     fs.mkdirSync(disabledDir);
     fs.writeFileSync(path.join(disabledDir, "package.json"), JSON.stringify({ name: "plugin-disabled", main: "./index.js" }));
     fs.writeFileSync(path.join(disabledDir, "index.js"), `throw new Error("must not load disabled plugin");`);
 
-    // 3. 无默认导出插件
+    // 4. 无默认导出插件
     const noDefaultDir = path.join(dir, "plugin-no-default");
     fs.mkdirSync(noDefaultDir);
     fs.writeFileSync(path.join(noDefaultDir, "package.json"), JSON.stringify({ name: "plugin-no-default", main: "./index.js" }));
     fs.writeFileSync(path.join(noDefaultDir, "index.js"), `exports.activate = () => {};`);
 
-    // 4. contributes 声明与实际注册不一致（同时先注册了一个装饰器，必须全部回滚）
+    // 5. contributes 声明与实际注册不一致（回滚）
     const mismatchDir = path.join(dir, "plugin-mismatch");
     fs.mkdirSync(mismatchDir);
     fs.writeFileSync(path.join(mismatchDir, "package.json"), JSON.stringify({
@@ -134,7 +228,7 @@ test("PluginLoader handles all four failure modes, invalid config, duplicates, o
       };
     `);
 
-    // 5. activate 中途抛错（先注册的装饰器和事件订阅必须全部回滚）
+    // 6. activate 中途抛错（回滚）
     const failDir = path.join(dir, "plugin-fail");
     fs.mkdirSync(failDir);
     fs.writeFileSync(path.join(failDir, "package.json"), JSON.stringify({
@@ -152,7 +246,7 @@ test("PluginLoader handles all four failure modes, invalid config, duplicates, o
       };
     `);
 
-    // 6. 重复注册（尝试注册已存在的 ok-tag 及新装饰器，整包回滚）
+    // 7. 重复注册（整包回滚）
     const dupDir = path.join(dir, "plugin-dup");
     fs.mkdirSync(dupDir);
     fs.writeFileSync(path.join(dupDir, "package.json"), JSON.stringify({
@@ -169,7 +263,7 @@ test("PluginLoader handles all four failure modes, invalid config, duplicates, o
       };
     `);
 
-    // 7. 模块存在，但内部依赖缺失（不应误报为顶层 plugin not found）
+    // 8. 模块存在，但内部子依赖缺失（不得误报 plugin not found）
     const brokenDepDir = path.join(dir, "plugin-broken-dep");
     fs.mkdirSync(brokenDepDir);
     fs.writeFileSync(path.join(brokenDepDir, "package.json"), JSON.stringify({
@@ -179,10 +273,33 @@ test("PluginLoader handles all four failure modes, invalid config, duplicates, o
     }));
     fs.writeFileSync(path.join(brokenDepDir, "index.js"), `require("./nonexistent-internal-helper");`);
 
+    // 9. 注册缺失必需方法的非法扩展对象（在激活期被拦截并回滚）
+    const badContractDir = path.join(dir, "plugin-bad-contract");
+    fs.mkdirSync(badContractDir);
+    fs.writeFileSync(path.join(badContractDir, "package.json"), JSON.stringify({
+      name: "plugin-bad-contract",
+      main: "./index.js",
+      contributes: { decorators: ["no-fn"] },
+    }));
+    fs.writeFileSync(path.join(badContractDir, "index.js"), `
+      exports.default = {
+        activate(ctx) {
+          ctx.registerTreeDecorator({ name: "no-fn" });
+        }
+      };
+    `);
+
+    // 10. package.json 语法损坏（不得静默当作空清单）
+    const badPkgDir = path.join(dir, "plugin-bad-pkg");
+    fs.mkdirSync(badPkgDir);
+    fs.writeFileSync(path.join(badPkgDir, "package.json"), `{ broken json`);
+    fs.writeFileSync(path.join(badPkgDir, "index.js"), `exports.default = { activate() {} };`);
+
     const configPath = path.join(dir, "plugins.config.json");
     fs.writeFileSync(configPath, JSON.stringify({
       plugins: [
         { module: "./plugin-ok", options: { suffix: "[CUSTOM]" } },
+        { module: "@svgtest/pkg-exports" },
         { module: "./plugin-disabled", enabled: false },
         { module: "./does-not-exist" },
         { module: "./plugin-no-default" },
@@ -190,6 +307,8 @@ test("PluginLoader handles all four failure modes, invalid config, duplicates, o
         { module: "./plugin-fail" },
         { module: "./plugin-dup" },
         { module: "./plugin-broken-dep" },
+        { module: "./plugin-bad-contract" },
+        { module: "./plugin-bad-pkg/index.js" },
       ],
     }));
 
@@ -200,25 +319,29 @@ test("PluginLoader handles all four failure modes, invalid config, duplicates, o
       reportError: msg => errors.push(msg),
     });
 
-    // 验证四类错误、重复注册、内部依赖失败的精确消息
     assert.ok(errors.some(e => e === "error: plugin not found: ./does-not-exist"), errors.join("\n"));
     assert.ok(errors.some(e => e === "error: plugin has no default export: ./plugin-no-default"), errors.join("\n"));
     assert.ok(errors.some(e => e.startsWith("error: plugin manifest mismatch: plugin-mismatch (declared:")), errors.join("\n"));
     assert.ok(errors.some(e => e === "error: plugin failed to activate: plugin-fail (boom in activate)"), errors.join("\n"));
     assert.ok(errors.some(e => e === "error: duplicate registration: decorators/ok-tag"), errors.join("\n"));
-    assert.ok(
-      errors.some(e => e.startsWith("error: plugin failed to activate: plugin-broken-dep (")),
-      `broken internal dependency must report failed to activate, got:\n${errors.join("\n")}`,
-    );
+    assert.ok(errors.some(e => e.startsWith("error: plugin failed to activate: plugin-broken-dep (")), errors.join("\n"));
     assert.ok(!errors.some(e => e === "error: plugin not found: ./plugin-broken-dep"));
+    assert.ok(errors.some(e => e.includes("plugin-bad-contract") && e.includes("missing decorate method")), errors.join("\n"));
+    assert.ok(errors.some(e => e.includes("plugin-bad-pkg/index.js") && e.includes("invalid package.json")), errors.join("\n"));
 
-    // 验证回滚彻底，仅 plugin-ok 生效，主程序正常运行
-    assert.deepEqual(app.decoratorRegistry.names(), ["ok-tag"]);
+    assert.deepEqual(app.decoratorRegistry.names(), ["ok-tag", "scoped-tag"]);
     app.cli.execute("init");
     app.cli.execute("create rect r1 0 0 10 20");
-    assert.match(app.cli.execute("tree"), /rect#r1  x=0 y=0 w=10 h=20 \[CUSTOM\]/);
+    assert.match(app.cli.execute("tree"), /rect#r1  x=0 y=0 w=10 h=20 \[CUSTOM\] \[NPM\]/);
 
-    // 8. 验证非法配置语法/结构报错后仍以默认内置能力启动
+    // 11. 未知配置键（如拼错 enable）被严格拒绝为 invalid plugin config
+    const typoConfigPath = path.join(dir, "typo.json");
+    fs.writeFileSync(typoConfigPath, JSON.stringify({ plugins: [{ module: "./plugin-ok", enable: false }] }));
+    const typoErrors: string[] = [];
+    new AppHost().create({ store: new MemoryStore(), configPath: typoConfigPath, reportError: msg => typoErrors.push(msg) });
+    assert.deepEqual(typoErrors, ["error: invalid plugin config"]);
+
+    // 12. 语法非法与 schema 非法配置报错后仍以默认内置能力启动
     const badJsonPath = path.join(dir, "bad.json");
     fs.writeFileSync(badJsonPath, "{ invalid json");
     const badErrors: string[] = [];
@@ -232,7 +355,6 @@ test("PluginLoader handles all four failure modes, invalid config, duplicates, o
     fallbackApp.cli.execute("create circle c1 1 2 3");
     assert.equal(fallbackApp.session.requireDocument().all().length, 1);
 
-    // 验证空结构非法（plugins 不是数组）
     const badSchemaPath = path.join(dir, "bad-schema.json");
     fs.writeFileSync(badSchemaPath, JSON.stringify({ plugins: "not-an-array" }));
     const schemaErrors: string[] = [];

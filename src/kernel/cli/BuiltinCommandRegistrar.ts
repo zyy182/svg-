@@ -129,5 +129,10 @@ export class BuiltinCommandRegistrar {
     for (const provider of providers) {
       registry.register(provider);
     }
+    registry.setHelpFooter(
+      "All create forms accept a trailing in <containerId>. IDs are mandatory and case-sensitive.\n" +
+      "set: fill, stroke, stroke-width, type geometry; text content uses text.\n" +
+      "Comments begin with # at the start of a line. IO commands block undo/redo until the next edit.",
+    );
   }
 }

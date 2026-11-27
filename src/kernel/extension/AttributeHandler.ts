@@ -1,14 +1,23 @@
-import type { Document } from "../domain/Document";
 import type { Shape } from "../domain/Shape";
 
 /**
- * 属性处理器上下文：为插件处理器提供受控的文档图形查找与子部件属性委托能力。
+ * 面向属性处理器的只读文档查询视图，禁止处理器直接执行 delete/resize 等绕过属性管线的文档结构变更。
+ */
+export interface ReadonlyDocumentView {
+  readonly size: readonly [number, number];
+  find(shapeId: string): Shape;
+  has(shapeId: string): boolean;
+  allIds(): readonly string[];
+}
+
+/**
+ * 属性处理器上下文：为插件处理器提供只读图形查询与受控子部件属性委托能力。
  */
 export interface AttributeContext {
-  readonly document: Document;
+  readonly document: ReadonlyDocumentView;
   /** 按 ID 获取当前事务副本文档中的图形对象。 */
   getShape(shapeId: string): Shape;
-  /** 通过统一属性管线设置其他图形（如子部件）的属性。 */
+  /** 通过统一属性管线设置其他图形（如子部件）的属性，内置重入保护。 */
   setShapeAttribute(shapeId: string, attr: string, value: string): void;
 }
 

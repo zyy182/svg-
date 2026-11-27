@@ -3,16 +3,13 @@ import { DocumentSession } from "../kernel/application/DocumentSession";
 import { BuiltinCommandRegistrar } from "../kernel/cli/BuiltinCommandRegistrar";
 import { Cli } from "../kernel/cli/Cli";
 import { CommandRegistry } from "../kernel/cli/CommandRegistry";
-import { EditorError } from "../kernel/domain/EditorError";
-import type { Shape } from "../kernel/domain/Shape";
-import type { ShapeContainer } from "../kernel/domain/ShapeContainer";
 import { AttributeHandlerRegistry } from "../kernel/extension/AttributeHandlerRegistry";
 import { ShapeRegistry } from "../kernel/extension/ShapeRegistry";
 import { TreeDecoratorRegistry } from "../kernel/extension/TreeDecoratorRegistry";
 import { TreeRenderer } from "../kernel/extension/TreeRenderer";
 import { SvgCodec } from "../kernel/infrastructure/SvgCodec";
 import { SvgFileStore } from "../kernel/infrastructure/SvgFileStore";
-import { CodeAssembly } from "./CodeAssembly";
+import { BuiltinAssembly } from "./BuiltinAssembly";
 import { PluginLoader } from "./PluginLoader";
 import { type ErrorReporter, PluginManager } from "./PluginManager";
 
@@ -40,6 +37,7 @@ export interface AssembledApp {
 
 /**
  * 宿主组合根工厂：装配内核各注册表、会话、存储适配器以及方式 A / 方式 B 插件体系。
+ * 方式 B 与 --no-plugins 不会加载 CodeAssembly 模块，保持与可选插件源码的完全隔离。
  */
 export class AppHost {
   create(options: AppHostOptions = {}): AssembledApp {
@@ -47,12 +45,7 @@ export class AppHost {
     const attributeRegistry = new AttributeHandlerRegistry();
     const decoratorRegistry = new TreeDecoratorRegistry();
     const treeRenderer = new TreeRenderer(decoratorRegistry);
-    const groupFactory = (id: string): Shape & ShapeContainer => {
-      const shape = shapeRegistry.create("g", id, []);
-      const container = shape.asContainer();
-      if (!container) throw new EditorError("registered 'g' provider did not produce a container");
-      return shape as Shape & ShapeContainer;
-    };
+    const groupFactory = (id: string) => shapeRegistry.createDefaultGroup(id);
 
     const codec = new SvgCodec(shapeRegistry, groupFactory);
     const store = options.store ?? new SvgFileStore(codec);
@@ -65,7 +58,6 @@ export class AppHost {
       options.workingDirectory ?? process.cwd(),
     );
 
-    // 通过统一扩展注册机制装配内置命令
     new BuiltinCommandRegistrar().registerAll(commandRegistry);
 
     const pluginManager = new PluginManager(
@@ -77,15 +69,17 @@ export class AppHost {
       options.reportError,
     );
 
-    // 内置六类图形通过同一插件注册路径接入，禁用任何可选扩展时保持完整 Phase 1 能力
-    const codeAssembly = new CodeAssembly();
-    codeAssembly.activateBuiltinShapes(pluginManager);
+    // 仅加载内置六类图形插件，绝不牵连可选插件模块
+    new BuiltinAssembly().activateBuiltinShapes(pluginManager);
 
     if (!options.disableOptionalPlugins) {
       if (options.configPath !== undefined) {
         new PluginLoader().loadFromConfig(options.configPath, pluginManager);
       } else {
-        codeAssembly.activateOptionalPlugins(pluginManager);
+        // 仅方式 A 启动时按需加载 CodeAssembly
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { CodeAssembly } = require("./CodeAssembly") as { CodeAssembly: new () => { activateOptionalPlugins(m: PluginManager): void } };
+        new CodeAssembly().activateOptionalPlugins(pluginManager);
       }
     }
 

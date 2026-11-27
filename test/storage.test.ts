@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { TreeRenderer } from "../src/kernel/extension/TreeRenderer";
 import { createBuiltinShapeRegistry, createTestCodec, createTestDocument, createTestFileStore } from "./helpers/TestFactory";
 
 test("roundtrip all six types, nested parents, escaped text and viewBox", () => {
@@ -23,10 +24,10 @@ test("anonymous IDs use tag counters, avoid later explicit IDs and warn", () => 
 });
 
 test("Unicode identifiers roundtrip and svg remains addressable as a normal shape", () => {
-  const codec = createTestCodec();
+  const codec = createTestCodec(), renderer = new TreeRenderer();
   const loaded = codec.parse('<svg><g id="svg"><rect id="节点一" width="10" height="20"/><text id="标题">中文</text></g></svg>');
   assert.equal(loaded.document.find("节点一").parent?.label, "g#svg");
-  assert.equal(codec.parse(loaded.document.toSvg()).document.tree(), loaded.document.tree());
+  assert.equal(renderer.render(codec.parse(loaded.document.toSvg()).document), renderer.render(loaded.document));
   assert.deepEqual(loaded.warnings, []);
 });
 

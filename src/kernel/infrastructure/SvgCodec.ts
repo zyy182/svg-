@@ -16,12 +16,7 @@ export class SvgCodec {
   private readonly groupFactory: GroupFactory;
 
   constructor(private readonly registry: ShapeRegistry, groupFactory?: GroupFactory) {
-    this.groupFactory = groupFactory ?? ((id: string) => {
-      const shape = this.registry.create("g", id, []);
-      const container = shape.asContainer();
-      if (!container) throw new EditorError("registered 'g' provider did not produce a container");
-      return shape as Shape & ShapeContainer;
-    });
+    this.groupFactory = groupFactory ?? ((id: string) => this.registry.createDefaultGroup(id));
   }
 
   parse(source: string): { document: Document; warnings: readonly string[] } {

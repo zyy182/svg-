@@ -26,13 +26,15 @@ function parseArgs(argv: readonly string[]): ParsedCliArgs | undefined {
       return undefined;
     }
   }
+  // --config 与 --no-plugins 语义互斥，拒绝静默忽略
+  if (configPath !== undefined && noPlugins) return undefined;
   return { scriptPath, configPath, noPlugins };
 }
 
 // 进程启动入口：解析启动参数并委托给 AppHost 组合根（支持方式 A 代码装配与方式 B --config 配置装配）。
 const parsed = parseArgs(process.argv.slice(2));
 if (!parsed) {
-  process.stderr.write("error: usage: npm run cli [-- [--config <plugins.config.json>] [--no-plugins] [--script <commands.txt>]]\n");
+  process.stderr.write("error: usage: npm run cli [-- (--config <plugins.config.json> | --no-plugins)] [--script <commands.txt>]\n");
   process.exitCode = 1;
 } else {
   const app = new AppHost().create({

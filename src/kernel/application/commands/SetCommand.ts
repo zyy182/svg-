@@ -14,15 +14,16 @@ export class SetCommand extends EditCommand {
     super(session);
   }
 
-  private feedback(document: Document): string {
+  private feedback(document: Document, fallbackValue?: string): string {
     const shape = document.find(this.id);
     const currentValue = this.attributes.read(document, this.id, this.attribute);
-    return `${shape.label} updated: ${this.attribute}=${JSON.stringify(currentValue)}`;
+    const shown = currentValue !== undefined ? JSON.stringify(currentValue) : (fallbackValue !== undefined ? JSON.stringify(fallbackValue) : "undefined");
+    return `${shape.label} updated: ${this.attribute}=${shown}`;
   }
 
   protected override apply(document: Document): string {
     this.attributes.apply(document, this.id, this.attribute, this.value);
-    return this.feedback(document);
+    return this.feedback(document, this.value);
   }
 
   protected override undoFeedback(document: Document): string {

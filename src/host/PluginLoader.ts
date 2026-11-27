@@ -20,6 +20,10 @@ interface ParsedPackageManifest {
  * 仅依据配置文件中的模块名动态解析与加载插件，不包含任何具体插件的静态导入、名称映射或分支。
  */
 export class PluginLoader {
+  private static readonly allowedTopKeys = new Set(["plugins"]);
+  private static readonly allowedEntryKeys = new Set(["module", "enabled", "options"]);
+  private static readonly allowedContributeKeys = new Set(["shapes", "commands", "decorators", "attributes"]);
+
   loadFromConfig(configPath: string, manager: PluginManager): void {
     const resolvedConfigPath = path.resolve(configPath);
     const entries = this.parseConfigFile(resolvedConfigPath, manager);
@@ -56,7 +60,13 @@ export class PluginLoader {
       return undefined;
     }
 
-    const pluginsField = (parsed as { plugins?: unknown }).plugins;
+    const topRecord = parsed as Record<string, unknown>;
+    if (Object.keys(topRecord).some(key => !PluginLoader.allowedTopKeys.has(key))) {
+      manager.emitError("error: invalid plugin config");
+      return undefined;
+    }
+
+    const pluginsField = topRecord.plugins;
     if (!Array.isArray(pluginsField)) {
       manager.emitError("error: invalid plugin config");
       return undefined;
@@ -69,6 +79,10 @@ export class PluginLoader {
         return undefined;
       }
       const record = item as Record<string, unknown>;
+      if (Object.keys(record).some(key => !PluginLoader.allowedEntryKeys.has(key))) {
+        manager.emitError("error: invalid plugin config");
+        return undefined;
+      }
       if (typeof record.module !== "string" || !record.module.trim()) {
         manager.emitError("error: invalid plugin config");
         return undefined;
@@ -109,7 +123,15 @@ export class PluginLoader {
       return;
     }
 
-    const manifest = this.readManifest(entry.module, request, localRequire);
+    let manifest: ParsedPackageManifest;
+    try {
+      manifest = this.readManifest(entry.module, request, resolvedEntry, localRequire);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      manager.emitError(`error: plugin failed to activate: ${entry.module} (${reason.replace(/[\r\n]+/g, " ")})`);
+      return;
+    }
+
     let loadedModule: unknown;
     try {
       loadedModule = localRequire(resolvedEntry);
@@ -119,7 +141,14 @@ export class PluginLoader {
       return;
     }
 
-    const plugin = this.extractDefaultPlugin(loadedModule);
+    let plugin: PluginModule | undefined;
+    try {
+      plugin = this.extractDefaultPlugin(loadedModule);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      manager.emitError(`error: plugin failed to activate: ${manifest.name} (${reason.replace(/[\r\n]+/g, " ")})`);
+      return;
+    }
     if (!plugin) {
       manager.emitError(`error: plugin has no default export: ${entry.module}`);
       return;
@@ -141,61 +170,124 @@ export class PluginLoader {
     return moduleSpec;
   }
 
+  /**
+   * 定位插件 package.json：先检查显式插件目录或包根目录，再从已解析入口路径向上搜索最近一层 package.json
+   * （支持单文件入口、dist 产物入口及受 exports 封装未导出 ./package.json 的 npm 包）。
+   */
   private readManifest(
     originalSpec: string,
     normalizedRequest: string,
+    resolvedEntry: string,
     localRequire: NodeRequire,
   ): ParsedPackageManifest {
-    let packageJsonPath: string | undefined;
-    try {
-      if (path.isAbsolute(normalizedRequest)) {
-        const candidate = path.join(normalizedRequest, "package.json");
-        if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-          packageJsonPath = candidate;
-        }
-      } else {
-        packageJsonPath = localRequire.resolve(`${normalizedRequest}/package.json`);
-      }
-    } catch {
-      packageJsonPath = undefined;
-    }
-
+    const packageJsonPath = this.locatePackageJson(normalizedRequest, resolvedEntry, localRequire);
     if (!packageJsonPath) {
       return { name: originalSpec, contributes: {} };
     }
 
+    let parsed: unknown;
     try {
-      const parsed = JSON.parse(fs.readFileSync(packageJsonPath, "utf8")) as {
-        name?: unknown;
-        contributes?: unknown;
-      };
-      const name = typeof parsed.name === "string" && parsed.name.trim() ? parsed.name : originalSpec;
-      const contributes = this.parseContributes(parsed.contributes);
-      return { name, contributes };
+      parsed = JSON.parse(fs.readFileSync(packageJsonPath, "utf8"));
     } catch {
-      return { name: originalSpec, contributes: {} };
+      throw new Error(`invalid package.json at ${packageJsonPath}`);
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error(`invalid package.json structure at ${packageJsonPath}`);
+    }
+
+    const record = parsed as { name?: unknown; contributes?: unknown };
+    const name = typeof record.name === "string" && record.name.trim() ? record.name : originalSpec;
+    const contributes = this.parseContributes(record.contributes);
+    return { name, contributes };
+  }
+
+  private locatePackageJson(
+    normalizedRequest: string,
+    resolvedEntry: string,
+    localRequire: NodeRequire,
+  ): string | undefined {
+    // 1. 相对目录指向插件包根目录（如 ./plugins/shape-box）
+    if (path.isAbsolute(normalizedRequest)) {
+      try {
+        if (fs.existsSync(normalizedRequest) && fs.statSync(normalizedRequest).isDirectory()) {
+          const direct = path.join(normalizedRequest, "package.json");
+          if (fs.existsSync(direct) && fs.statSync(direct).isFile()) return direct;
+        }
+      } catch { /* 继续向上查找 */ }
+    } else {
+      // 2. npm 包允许直接解析 <pkg>/package.json
+      try {
+        return localRequire.resolve(`${normalizedRequest}/package.json`);
+      } catch { /* 若包使用 exports 封锁 ./package.json，则回退到从 resolvedEntry 向上搜索 */ }
+    }
+
+    // 3. 从解析出的入口文件所在目录向上找最近一层 package.json（排除宿主的 dist 根与 node_modules 边界）
+    let current = path.dirname(resolvedEntry);
+    while (true) {
+      const candidate = path.join(current, "package.json");
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+        // 跳过不含 contributes 且同时包含 plugins/ 目录的宿主仓库根 package.json
+        const looksLikeHostRoot = fs.existsSync(path.join(current, "plugins")) && fs.existsSync(path.join(current, "src", "host"));
+        if (!looksLikeHostRoot) return candidate;
+        return undefined;
+      }
+      const parent = path.dirname(current);
+      if (parent === current || path.basename(current) === "node_modules") return undefined;
+      current = parent;
     }
   }
 
   private parseContributes(raw: unknown): PluginContributes {
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    if (raw === undefined) return {};
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      throw new Error("invalid contributes field in package.json");
+    }
     const record = raw as Record<string, unknown>;
-    const toList = (value: unknown): readonly string[] =>
-      Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+    for (const key of Object.keys(record)) {
+      if (!PluginLoader.allowedContributeKeys.has(key)) {
+        throw new Error(`unknown contributes category: ${key}`);
+      }
+    }
+    const toList = (key: string, value: unknown): readonly string[] => {
+      if (value === undefined) return [];
+      if (!Array.isArray(value)) throw new Error(`contributes.${key} must be an array of strings`);
+      const seen = new Set<string>();
+      const items: string[] = [];
+      for (const entry of value) {
+        if (typeof entry !== "string" || !entry.trim()) {
+          throw new Error(`contributes.${key} contains invalid entry`);
+        }
+        if (seen.has(entry)) {
+          throw new Error(`contributes.${key} contains duplicate entry: ${entry}`);
+        }
+        seen.add(entry);
+        items.push(entry);
+      }
+      return items;
+    };
     return {
-      shapes: toList(record.shapes),
-      commands: toList(record.commands),
-      decorators: toList(record.decorators),
-      attributes: toList(record.attributes),
+      shapes: toList("shapes", record.shapes),
+      commands: toList("commands", record.commands),
+      decorators: toList("decorators", record.decorators),
+      attributes: toList("attributes", record.attributes),
     };
   }
 
+  /** 支持默认导出插件实例对象或默认导出含 activate() 方法的插件类。 */
   private extractDefaultPlugin(loaded: unknown): PluginModule | undefined {
     if (!loaded || typeof loaded !== "object") return undefined;
     const candidate = (loaded as { default?: unknown }).default;
-    if (!candidate || typeof candidate !== "object") return undefined;
-    const activate = (candidate as { activate?: unknown }).activate;
-    if (typeof activate !== "function") return undefined;
-    return candidate as PluginModule;
+    if (!candidate) return undefined;
+    if (typeof candidate === "object" && typeof (candidate as { activate?: unknown }).activate === "function") {
+      return candidate as PluginModule;
+    }
+    if (
+      typeof candidate === "function" &&
+      candidate.prototype &&
+      typeof (candidate.prototype as { activate?: unknown }).activate === "function"
+    ) {
+      return new (candidate as new () => PluginModule)();
+    }
+    return undefined;
   }
 }

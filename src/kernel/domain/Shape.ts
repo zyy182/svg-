@@ -106,7 +106,7 @@ export abstract class Shape {
       if (this.geometry.has(key)) {
         this.assignGeometry(key, value.endsWith("px") ? value.slice(0, -2) : value);
       } else if (Shape.importedAppearance.has(key)) this.setAppearance(key, value);
-      else if (key === "data-kind") { ValueRules.xmlText(value); this.metadata.set(key, value); }
+      else if (key.startsWith("data-") && key.length > 5) { ValueRules.xmlText(value); this.metadata.set(key, value); }
       else if (key === "transform") this.transform = AffineTransform.parse(value);
       else throw new EditorError(`unsupported SVG attribute: ${key}`);
     }

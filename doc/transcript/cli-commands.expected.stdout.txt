@@ -1,0 +1,56 @@
+[DIR]  .hidden
+[DIR]  docs
+[DIR]  plugins
+[FILE]  demo.svg
+[FILE]  package.json
+init [w] [h]
+read <file.svg>
+save [file.svg]
+canvas [w] [h]
+create <type> <id> [params...] [in <containerId>]
+delete <id>
+move <id> <dx> <dy>
+scale <id> <factor>
+set <id> <attr> <value>
+group <newGid> <id1> <id2>...
+ungroup <gid>
+addto <gid> <id>
+front <id>
+back <id>
+tree [id]
+show <id>
+help
+undo
+redo
+quit (exit the CLI)
+stats (count shapes by type and containers)
+dir (list entries in current working directory)
+
+create rect <id> <x> <y> <w> <h> [fill]
+create circle <id> <cx> <cy> <r> [fill]
+create ellipse <id> <cx> <cy> <rx> <ry> [fill]
+create line <id> <x1> <y1> <x2> <y2> [stroke]
+create text <id> <x> <y> "content"
+create g <id>
+create box <id> <x> <y> <w> <h> "label" [fill]
+All create forms accept a trailing in <containerId>. IDs are mandatory and case-sensitive.
+set: fill, stroke, stroke-width, type geometry; text content uses text.
+Comments begin with # at the start of a line. IO commands block undo/redo until the next edit.
+canvas 800x600 created
+(total 0, containers 0)
+g#scene created
+g#node1 created in g#scene
+circle#dot created in g#scene
+g#node1 updated: fill="#f5a623"
+rect: 1  text: 1  circle: 1  (total 3, containers 2)
+svg (800x600) *
+└── g#scene *
+    ├── g#node1 (box) *
+    │   ├── rect#node1-rect  x=100 y=80 w=140 h=50 fill=#f5a623 *
+    │   └── text#node1-label (120,110) "节点一" *
+    └── circle#dot  cx=300 cy=105 r=15 fill=#4a90d9 *
+[DIR]  .hidden
+[DIR]  docs
+[DIR]  plugins
+[FILE]  demo.svg
+[FILE]  package.json

@@ -22,7 +22,7 @@ export class Document implements ShapeContainer {
     this.resize(width, height);
     this.viewBox = `0 0 ${width} ${height}`;
     this.createGroup = createGroup ?? (() => {
-      throw new EditorError("unknown shape type: g (is the plugin loaded?)");
+      throw new EditorError("no default container provider registered");
     });
   }
 
@@ -221,21 +221,5 @@ export class Document implements ShapeContainer {
   toSvg(): string {
     this.validate();
     return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${this.width}" height="${this.height}" viewBox="${ValueRules.escape(this.viewBox)}">${this.items.map(shape => shape.toSvg()).join("")}</svg>\n`;
-  }
-
-  tree(id?: string): string {
-    const lines: string[] = [];
-    const visit = (shape: Shape, prefix: string, connector: string): void => {
-      lines.push(prefix + connector + shape.summary());
-      const children = shape.asContainer()?.children ?? [];
-      const nextPrefix = prefix + (connector === "" ? "" : connector === "└── " ? "    " : "│   ");
-      children.forEach((child, index) => visit(child, nextPrefix, index === children.length - 1 ? "└── " : "├── "));
-    };
-    if (id !== undefined) visit(this.find(id), "", "");
-    else {
-      lines.push(`svg (${this.width}x${this.height})`);
-      this.items.forEach((child, index) => visit(child, "", index === this.items.length - 1 ? "└── " : "├── "));
-    }
-    return lines.join("\n");
   }
 }
