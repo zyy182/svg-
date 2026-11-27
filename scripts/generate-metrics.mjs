@@ -53,7 +53,7 @@ function classifyFile(file) {
     return "excluded";
   }
   if (file.startsWith("vscode-extension/src/")) return "vscode-extension";
-  if (file.startsWith("plugins/")) return "插件";
+  if (file.startsWith("plugins/") && file.includes("/src/")) return "插件";
   if (file.startsWith("src/host/") || file === "src/main.ts") return "装配处";
   if (file.startsWith("src/")) return "内核";
   return "other";
@@ -64,6 +64,7 @@ const exactResponsibilityMap = new Map([
   ["src/host/AppHost.ts", "宿主组合根工厂，隔离方式 A/B 与内置装配"],
   ["src/host/BuiltinAssembly.ts", "内置六类图形插件独立装配器（不依赖可选插件）"],
   ["src/host/CodeAssembly.ts", "方式 A 唯一顶层可选插件代码装配入口"],
+  ["src/host/PackageManifestReader.ts", "统一插件 package.json 与 contributes 读取校验器"],
   ["src/host/PluginLoader.ts", "方式 B 配置驱动动态插件加载器与四类故障处理"],
   ["src/host/PluginManager.ts", "统一插件激活、契约校验、清单核对、防重与回滚管理器"],
   ["src/host/StagedPluginContext.ts", "事务性暂存注册上下文与提交后可退订事件句柄"],

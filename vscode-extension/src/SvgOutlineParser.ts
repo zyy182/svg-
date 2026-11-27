@@ -37,14 +37,22 @@ interface OpenElementFrame {
   readonly children: SvgOutlineNode[];
 }
 
+interface ParsedStartTag {
+  readonly tagName: string;
+  readonly id?: string;
+  readonly selfClosing: boolean;
+  readonly endOffset: number;
+}
+
 /**
- * 轻量级、带精确行列位置追踪的 SVG XML 大纲解析器。
- * 遇到不完整或非法 XML 时安全返回空数组，不抛出未捕获异常。
+ * 带精确行列位置追踪与严格 XML 语法校验的 SVG 大纲解析器。
+ * 遇到不完整或非法 XML（未闭合标签、属性缺空白、属性值含裸 <、重复 id、非法 </ g> 等）时安全返回 []。
  */
 export class SvgOutlineParser {
-  /**
-   * 解析 SVG 文本并返回顶层节点列表（正常情况下为单个 svg 根节点）。
-   */
+  // XML 1.0 Name 规则（支持 Unicode 元素名与属性名）
+  private static readonly xmlNamePattern =
+    /^[:A-Z_a-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\u{10000}-\u{EFFFF}][:A-Z_a-z0-9.\-\u00B7\u0300-\u036F\u203F-\u2040\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\u{10000}-\u{EFFFF}]*$/u;
+
   parse(source: string): readonly SvgOutlineNode[] {
     if (!source.trim()) return [];
     const lineStarts = this.computeLineStarts(source);
@@ -52,101 +60,110 @@ export class SvgOutlineParser {
 
     const stack: OpenElementFrame[] = [];
     const roots: SvgOutlineNode[] = [];
-    const length = source.length;
     let index = 0;
 
-    while (index < length) {
+    while (index < source.length) {
       const lt = source.indexOf("<", index);
       if (lt < 0) {
-        if (stack.length === 0 && source.slice(index).trim()) return [];
-        break;
+        return stack.length === 0 && !source.slice(index).trim() ? this.finalize(roots) : [];
       }
-      if (stack.length === 0 && source.slice(index, lt).trim()) {
-        return [];
-      }
+      if (stack.length === 0 && source.slice(index, lt).trim()) return [];
 
-      // 注释 <!-- ... -->
-      if (source.startsWith("<!--", lt)) {
-        const end = source.indexOf("-->", lt + 4);
-        if (end < 0) return [];
-        index = end + 3;
+      const specialEnd = this.skipSpecialConstruct(source, lt, stack.length, roots.length);
+      if (specialEnd === -1) return [];
+      if (specialEnd > lt) {
+        index = specialEnd;
         continue;
       }
 
-      // CDATA <![CDATA[ ... ]]>
-      if (source.startsWith("<![CDATA[", lt)) {
-        if (stack.length === 0) return [];
-        const end = source.indexOf("]]>", lt + 9);
-        if (end < 0) return [];
-        index = end + 3;
-        continue;
-      }
-
-      // 处理指令 <? ... ?>
-      if (source.startsWith("<?", lt)) {
-        const end = source.indexOf("?>", lt + 2);
-        if (end < 0) return [];
-        index = end + 2;
-        continue;
-      }
-
-      // 声明 <!DOCTYPE ...>
-      if (source.startsWith("<!", lt)) {
-        const end = this.findDeclarationEnd(source, lt + 2);
-        if (end < 0) return [];
-        index = end + 1;
-        continue;
-      }
-
-      // 结束标签 </tag>
       if (source.startsWith("</", lt)) {
-        const gt = source.indexOf(">", lt + 2);
-        if (gt < 0) return [];
-        const rawCloseName = source.slice(lt + 2, gt).trim();
-        if (!this.isValidTagName(rawCloseName)) return [];
-        const top = stack.pop();
-        if (!top || top.tagName !== rawCloseName) return [];
-
-        const node = this.buildNode(top, gt + 1, toPos);
-        if (stack.length > 0) {
-          stack[stack.length - 1]!.children.push(node);
-        } else {
-          roots.push(node);
-        }
-        index = gt + 1;
+        const nextIndex = this.consumeEndTag(source, lt, stack, roots, toPos);
+        if (nextIndex < 0) return [];
+        index = nextIndex;
         continue;
       }
 
-      // 开始标签或自闭合标签 <tag ...> / <tag .../>
       const parsedTag = this.parseStartTag(source, lt);
       if (!parsedTag) return [];
-
-      const frame: OpenElementFrame = {
-        tagName: parsedTag.tagName,
-        id: parsedTag.id,
-        startOffset: lt,
-        selectionEndOffset: parsedTag.endOffset,
-        children: [],
-      };
-
-      if (parsedTag.selfClosing) {
-        const node = this.buildNode(frame, parsedTag.endOffset, toPos);
-        if (stack.length > 0) {
-          stack[stack.length - 1]!.children.push(node);
-        } else {
-          roots.push(node);
-        }
-      } else {
-        stack.push(frame);
-      }
+      this.pushOrEmitStartTag(parsedTag, lt, stack, roots, toPos);
       index = parsedTag.endOffset;
     }
 
-    // 未闭合标签或根元素不合法时，返回空大纲
-    if (stack.length !== 0 || roots.length !== 1) return [];
-    const rootLocalName = this.localName(roots[0]!.tagName);
-    if (rootLocalName !== "svg") return [];
-    return roots;
+    return stack.length === 0 ? this.finalize(roots) : [];
+  }
+
+  private finalize(roots: readonly SvgOutlineNode[]): readonly SvgOutlineNode[] {
+    if (roots.length !== 1) return [];
+    return this.localName(roots[0]!.tagName) === "svg" ? roots : [];
+  }
+
+  /** 跳过注释、CDATA、处理指令及根元素前的 DOCTYPE；返回新偏移，遇到非法构造返回 -1，非特殊构造返回 lt。 */
+  private skipSpecialConstruct(source: string, lt: number, stackDepth: number, rootCount: number): number {
+    if (source.startsWith("<!--", lt)) {
+      const end = source.indexOf("-->", lt + 4);
+      return end < 0 ? -1 : end + 3;
+    }
+    if (source.startsWith("<![CDATA[", lt)) {
+      if (stackDepth === 0) return -1;
+      const end = source.indexOf("]]>", lt + 9);
+      return end < 0 ? -1 : end + 3;
+    }
+    if (source.startsWith("<?", lt)) {
+      const end = source.indexOf("?>", lt + 2);
+      return end < 0 ? -1 : end + 2;
+    }
+    if (source.startsWith("<!", lt)) {
+      if (stackDepth > 0 || rootCount > 0 || !/^<!DOCTYPE\s/i.test(source.slice(lt))) return -1;
+      const end = this.findDeclarationEnd(source, lt + 9);
+      return end < 0 ? -1 : end + 1;
+    }
+    return lt;
+  }
+
+  private consumeEndTag(
+    source: string,
+    lt: number,
+    stack: OpenElementFrame[],
+    roots: SvgOutlineNode[],
+    toPos: (offset: number) => TextPosition,
+  ): number {
+    const gt = source.indexOf(">", lt + 2);
+    if (gt < 0) return -1;
+    const raw = source.slice(lt + 2, gt);
+    // XML 1.0："</" 后必须紧接标签名，禁止前导空白（拒绝 "</ g>"），仅允许标签名后尾随空白
+    const match = /^([^\s]+)\s*$/.exec(raw);
+    if (!match || !SvgOutlineParser.xmlNamePattern.test(match[1]!)) return -1;
+
+    const top = stack.pop();
+    if (!top || top.tagName !== match[1]!) return -1;
+    this.appendNode(this.buildNode(top, gt + 1, toPos), stack, roots);
+    return gt + 1;
+  }
+
+  private pushOrEmitStartTag(
+    tag: ParsedStartTag,
+    lt: number,
+    stack: OpenElementFrame[],
+    roots: SvgOutlineNode[],
+    toPos: (offset: number) => TextPosition,
+  ): void {
+    const frame: OpenElementFrame = {
+      tagName: tag.tagName,
+      id: tag.id,
+      startOffset: lt,
+      selectionEndOffset: tag.endOffset,
+      children: [],
+    };
+    if (tag.selfClosing) {
+      this.appendNode(this.buildNode(frame, tag.endOffset, toPos), stack, roots);
+    } else {
+      stack.push(frame);
+    }
+  }
+
+  private appendNode(node: SvgOutlineNode, stack: OpenElementFrame[], roots: SvgOutlineNode[]): void {
+    if (stack.length > 0) stack[stack.length - 1]!.children.push(node);
+    else roots.push(node);
   }
 
   private buildNode(
@@ -166,61 +183,68 @@ export class SvgOutlineParser {
     };
   }
 
-  private parseStartTag(
-    source: string,
-    lt: number,
-  ): { tagName: string; id?: string; selfClosing: boolean; endOffset: number } | undefined {
-    const length = source.length;
-    let cursor = lt + 1;
-    const nameStart = cursor;
-    while (cursor < length && !/[\s/>]/.test(source[cursor]!)) {
-      cursor++;
-    }
-    const tagName = source.slice(nameStart, cursor);
-    if (!this.isValidTagName(tagName)) return undefined;
+  private parseStartTag(source: string, lt: number): ParsedStartTag | undefined {
+    let cursor = this.scanWordEnd(source, lt + 1);
+    const tagName = source.slice(lt + 1, cursor);
+    if (!SvgOutlineParser.xmlNamePattern.test(tagName)) return undefined;
 
+    const seenAttrs = new Set<string>();
     let id: string | undefined;
-    while (cursor < length) {
-      while (cursor < length && /\s/.test(source[cursor]!)) cursor++;
-      if (cursor >= length) return undefined;
 
-      if (source[cursor] === ">") {
-        return { tagName, id, selfClosing: false, endOffset: cursor + 1 };
-      }
-      if (source[cursor] === "/" && source[cursor + 1] === ">") {
-        return { tagName, id, selfClosing: true, endOffset: cursor + 2 };
-      }
+    while (cursor < source.length) {
+      const wsStart = cursor;
+      cursor = this.skipWhitespace(source, cursor);
+      if (source[cursor] === ">") return { tagName, id, selfClosing: false, endOffset: cursor + 1 };
+      if (source[cursor] === "/" && source[cursor + 1] === ">") return { tagName, id, selfClosing: true, endOffset: cursor + 2 };
 
-      // 解析属性名
-      const attrStart = cursor;
-      while (cursor < length && !/[\s=/>]/.test(source[cursor]!)) cursor++;
-      const attrName = source.slice(attrStart, cursor);
-      if (!attrName || !this.isValidTagName(attrName)) return undefined;
+      // 标签名与属性之间、以及相邻属性之间必须至少包含一个空白字符
+      if (cursor === wsStart) return undefined;
 
-      while (cursor < length && /\s/.test(source[cursor]!)) cursor++;
-      if (source[cursor] !== "=") return undefined;
-      cursor++;
-      while (cursor < length && /\s/.test(source[cursor]!)) cursor++;
-
-      const quote = source[cursor];
-      if (quote !== '"' && quote !== "'") return undefined;
-      cursor++;
-      const valStart = cursor;
-      const valEnd = source.indexOf(quote, valStart);
-      if (valEnd < 0) return undefined;
-      const attrValue = source.slice(valStart, valEnd);
-      if (attrName === "id" && attrValue.trim().length > 0) {
-        id = attrValue;
-      }
-      cursor = valEnd + 1;
+      const attr = this.parseAttribute(source, cursor);
+      if (!attr || seenAttrs.has(attr.name)) return undefined;
+      seenAttrs.add(attr.name);
+      if (attr.name === "id" && attr.value.trim().length > 0) id = attr.value;
+      cursor = attr.nextOffset;
     }
     return undefined;
+  }
+
+  private parseAttribute(source: string, start: number): { name: string; value: string; nextOffset: number } | undefined {
+    const nameEnd = this.scanWordEnd(source, start);
+    const name = source.slice(start, nameEnd);
+    if (!SvgOutlineParser.xmlNamePattern.test(name)) return undefined;
+
+    let cursor = this.skipWhitespace(source, nameEnd);
+    if (source[cursor] !== "=") return undefined;
+    cursor = this.skipWhitespace(source, cursor + 1);
+
+    const quote = source[cursor];
+    if (quote !== '"' && quote !== "'") return undefined;
+    const valEnd = source.indexOf(quote, cursor + 1);
+    if (valEnd < 0) return undefined;
+
+    const value = source.slice(cursor + 1, valEnd);
+    // XML 1.0 禁止属性值中出现未转义 "<"
+    if (value.includes("<")) return undefined;
+    return { name, value, nextOffset: valEnd + 1 };
   }
 
   private findDeclarationEnd(source: string, start: number): number {
     let depth = 0;
     let quote: string | undefined;
     for (let i = start; i < source.length; i++) {
+      if (!quote && source.startsWith("<!--", i)) {
+        const end = source.indexOf("-->", i + 4);
+        if (end < 0) return -1;
+        i = end + 2;
+        continue;
+      }
+      if (!quote && source.startsWith("<?", i)) {
+        const end = source.indexOf("?>", i + 2);
+        if (end < 0) return -1;
+        i = end + 1;
+        continue;
+      }
       const ch = source[i]!;
       if (quote) {
         if (ch === quote) quote = undefined;
@@ -237,8 +261,16 @@ export class SvgOutlineParser {
     return -1;
   }
 
-  private isValidTagName(name: string): boolean {
-    return /^[:A-Z_a-z][\w:.\-]*$/.test(name);
+  private scanWordEnd(source: string, start: number): number {
+    let cursor = start;
+    while (cursor < source.length && !/[\s=/>]/.test(source[cursor]!)) cursor++;
+    return cursor;
+  }
+
+  private skipWhitespace(source: string, start: number): number {
+    let cursor = start;
+    while (cursor < source.length && /\s/.test(source[cursor]!)) cursor++;
+    return cursor;
   }
 
   private localName(tagName: string): string {
@@ -249,9 +281,7 @@ export class SvgOutlineParser {
   private computeLineStarts(source: string): number[] {
     const starts = [0];
     for (let i = 0; i < source.length; i++) {
-      if (source[i] === "\n") {
-        starts.push(i + 1);
-      }
+      if (source[i] === "\n") starts.push(i + 1);
     }
     return starts;
   }
@@ -261,11 +291,8 @@ export class SvgOutlineParser {
     let high = lineStarts.length - 1;
     while (low <= high) {
       const mid = (low + high) >> 1;
-      if (lineStarts[mid]! <= offset) {
-        low = mid + 1;
-      } else {
-        high = mid - 1;
-      }
+      if (lineStarts[mid]! <= offset) low = mid + 1;
+      else high = mid - 1;
     }
     const line = Math.max(0, high);
     return { line, character: offset - lineStarts[line]! };

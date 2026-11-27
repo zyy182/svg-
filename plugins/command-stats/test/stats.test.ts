@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { AppHost } from "../../../src/host/AppHost";
 import { DocumentSession } from "../../../src/kernel/application/DocumentSession";
 import { DocumentStore } from "../../../src/kernel/application/DocumentStore";
 import { Cli } from "../../../src/kernel/cli/Cli";
@@ -8,9 +9,9 @@ import { CompositeShape } from "../../../src/kernel/domain/CompositeShape";
 import type { Document } from "../../../src/kernel/domain/Document";
 import { EditorError } from "../../../src/kernel/domain/EditorError";
 import { Shape } from "../../../src/kernel/domain/Shape";
+import { MemoryStore } from "../../../test/helpers/MemoryStore";
 import statsPlugin from "../src/index";
 
-// 独立测试替身：不依赖 builtin-shapes 或其他插件包
 class StubStore extends DocumentStore {
   override read(): never { throw new EditorError("unused"); }
   override write(): void { /* unused */ }
@@ -34,7 +35,7 @@ class StubContainer extends CompositeShape {
   }
 }
 
-test("stats plugin counts leaves in DFS first-appearance order, counts containers excluding root, and does not alter undo history", () => {
+test("stats plugin handles empty doc, container-only doc, DFS order after reorder, and preserves undo/redo stacks", () => {
   const session = new DocumentSession(new StubStore(), id => new StubContainer(id));
   const registry = new CommandRegistry(session);
   statsPlugin.activate({
@@ -52,8 +53,12 @@ test("stats plugin counts leaves in DFS first-appearance order, counts container
   session.init(800, 600);
   assert.equal(cli.execute("stats"), "(total 0, containers 0)");
 
+  // 仅有容器、无叶子图形
   const doc: Document = session.requireDocument();
   const c1 = new StubContainer("g1");
+  doc.add(c1);
+  assert.equal(cli.execute("stats"), "(total 0, containers 1)");
+
   c1.insert(new StubLeaf("r1", "rect"));
   c1.insert(new StubLeaf("c1", "circle"));
   const c2 = new StubContainer("b1");
@@ -61,15 +66,24 @@ test("stats plugin counts leaves in DFS first-appearance order, counts container
   c2.insert(new StubLeaf("t1", "text"));
   c2.insert(new StubLeaf("t2", "text"));
   c1.insert(c2);
-  doc.add(c1);
   doc.add(new StubLeaf("r3", "rect"));
 
-  const beforeSvg = doc.toSvg();
-  const beforeHistory = session.historyCounts;
   assert.equal(cli.execute("stats"), "rect: 3  circle: 1  text: 2  (total 6, containers 2)");
-  assert.equal(doc.toSvg(), beforeSvg);
-  assert.deepEqual(session.historyCounts, beforeHistory);
 
-  // 多余参数报错
+  // 重排子节点顺序后，类型输出顺序按新的首次出现顺序更新
+  doc.reorder("c1", false);
+  assert.equal(cli.execute("stats"), "circle: 1  rect: 3  text: 2  (total 6, containers 2)");
   assert.throws(() => cli.execute("stats extra"), /invalid arguments/);
+
+  // 完整会话验证 stats 不破坏 undo/redo 历史栈
+  const app = new AppHost().create({ store: new MemoryStore() });
+  app.cli.execute("init");
+  app.cli.execute("create rect r1 0 0 10 10");
+  app.cli.execute("move r1 5 5");
+  app.cli.execute("undo");
+  const beforeHistory = app.session.historyCounts;
+  assert.equal(app.cli.execute("stats"), "rect: 1  (total 1, containers 0)");
+  assert.deepEqual(app.session.historyCounts, beforeHistory);
+  app.cli.execute("redo");
+  assert.equal(app.session.requireDocument().find("r1").attribute("x"), "5");
 });

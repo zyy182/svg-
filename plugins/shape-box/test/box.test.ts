@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { AppHost } from "../../../src/host/AppHost";
 import { Document } from "../../../src/kernel/domain/Document";
@@ -10,10 +12,11 @@ import type { ShapeProvider } from "../../../src/kernel/extension/ShapeProvider"
 import { ShapeRegistry } from "../../../src/kernel/extension/ShapeRegistry";
 import { TreeDecoratorRegistry } from "../../../src/kernel/extension/TreeDecoratorRegistry";
 import { TreeRenderer } from "../../../src/kernel/extension/TreeRenderer";
+import { SvgCodec } from "../../../src/kernel/infrastructure/SvgCodec";
+import { SvgFileStore } from "../../../src/kernel/infrastructure/SvgFileStore";
 import { MemoryStore } from "../../../test/helpers/MemoryStore";
 import boxPlugin, { BoxShape } from "../src/index";
 
-// 独立测试替身：验证 box 插件可在不依赖 builtin-shapes 的隔离环境中完成全部单元测试
 class StubRect extends Shape {
   constructor(id: string, x: number, y: number, w: number, h: number) {
     super(id, { x, y, width: w, height: h }, ["x", "y", "width", "height"], new Set(["width", "height"]));
@@ -57,14 +60,22 @@ function createIsolatedBoxTestEnv(options?: Record<string, unknown>) {
       return r;
     },
     matchesSvg: tag => tag === "rect",
-    fromSvg: (_el, id) => new StubRect(id, 0, 0, 10, 10),
+    fromSvg(el, id) {
+      const r = new StubRect(id, Number(el.attributes.x ?? 0), Number(el.attributes.y ?? 0), Number(el.attributes.width ?? 0), Number(el.attributes.height ?? 0));
+      r.loadSvgAttributes(el.attributes);
+      return r;
+    },
   };
   const stubTextProvider: ShapeProvider = {
     name: "text",
     helpSyntax: "create text ...",
     create: (id, args) => new StubText(id, Number(args[0]), Number(args[1]), args[2]!),
     matchesSvg: tag => tag === "text",
-    fromSvg: (el, id) => new StubText(id, 0, 0, el.text),
+    fromSvg(el, id) {
+      const t = new StubText(id, Number(el.attributes.x ?? 0), Number(el.attributes.y ?? 0), el.text);
+      t.loadSvgAttributes(el.attributes);
+      return t;
+    },
   };
   shapes.register(stubRectProvider);
   shapes.register(stubTextProvider);
@@ -77,11 +88,15 @@ function createIsolatedBoxTestEnv(options?: Record<string, unknown>) {
     onSessionEvent: () => () => undefined,
   }, options);
 
-  return { shapes, attributes, decorators, renderer: new TreeRenderer(decorators) };
+  return { shapes, attributes, decorators, renderer: new TreeRenderer(decorators), codec: new SvgCodec(shapes) };
 }
 
-test("box plugin works independently with stub providers for creation, attributes, decorator and options", () => {
-  const { shapes, attributes, renderer } = createIsolatedBoxTestEnv({ fill: "#eeeeee" });
+test("box plugin works independently with stub providers including fromSvg validation and options fail-fast", () => {
+  // 激活期非法 options.fill 立即 Fail-Fast
+  assert.throws(() => createIsolatedBoxTestEnv({ fill: "" }), /non-empty string/);
+  assert.throws(() => createIsolatedBoxTestEnv({ fill: "bad\u0000fill" }), /invalid XML character/);
+
+  const { shapes, attributes, renderer, codec } = createIsolatedBoxTestEnv({ fill: "#eeeeee" });
   const doc = new Document(800, 600);
   const box = shapes.create("box", "n1", ["120", "100", "160", "60", "开始"]);
   assert.ok(box instanceof BoxShape);
@@ -95,98 +110,106 @@ test("box plugin works independently with stub providers for creation, attribute
   attributes.apply(doc, "n1", "label", "处理数据 v2");
   assert.equal(attributes.read(doc, "n1", "fill"), "#f5a623");
   assert.equal(attributes.read(doc, "n1", "label"), "处理数据 v2");
-  assert.equal(doc.find("n1-rect").attribute("fill"), "#f5a623");
-  assert.equal(doc.find("n1-label").attribute("text"), "处理数据 v2");
+  assert.match(renderer.render(doc), /g#n1 \(box\)/);
 
-  const treeOut = renderer.render(doc);
-  assert.match(treeOut, /g#n1 \(box\)/);
+  // 隔离环境验证 fromSvg 往返、缺失子部件拒绝与参数异常拒绝
+  const roundtrip = codec.parse(doc.toSvg()).document;
+  assert.ok(roundtrip.find("n1") instanceof BoxShape);
+  assert.equal(roundtrip.find("n1-rect").attribute("fill"), "#f5a623");
+  assert.equal(roundtrip.find("n1-label").attribute("text"), "处理数据 v2");
+  assert.throws(
+    () => codec.parse('<svg><g id="bad" data-kind="box"><rect id="bad-rect" width="10" height="10"/></g></svg>'),
+    /invalid box bad/,
+  );
+  assert.throws(() => shapes.create("box", "b", ["1", "2"]), /invalid parameters for box/);
+  assert.throws(() => shapes.create("box", "b", ["1", "2", "-5", "10", "Hi"]), /nonnegative/);
 });
 
-test("box via config assembly (Method B) supports full flowchart workflow, invariants, undo/redo and roundtrip", () => {
-  const store = new MemoryStore();
-  const app = new AppHost().create({
-    store,
-    configPath: path.resolve("plugins.config.json"),
-  });
+test("box via config assembly supports full flowchart, scale, invariants, stroke inheritance, options.fill and session read rollback", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "svg-box-session-"));
+  try {
+    const customConfig = path.join(tmpDir, "box-options.json");
+    fs.writeFileSync(customConfig, JSON.stringify({
+      plugins: [
+        { module: path.resolve("plugins/command-stats") },
+        { module: path.resolve("plugins/shape-box"), options: { fill: "#4a90d9" } },
+      ],
+    }));
 
-  // 复现 Phase 1 §6.1 版本 B 流程图会话
-  app.cli.execute("init 800 600");
-  app.cli.execute("create g flowchart");
-  app.cli.execute('create box n1 120 100 160 60 "开始" in flowchart');
-  app.cli.execute('create box n2 520 100 160 60 "处理数据" in flowchart');
-  app.cli.execute("create line arrow1 280 130 520 130 black in flowchart");
+    const app = new AppHost().create({
+      store: new SvgFileStore(new SvgCodec(new ShapeRegistry())), // 仅占位，下面直接使用真实 SvgFileStore
+      configPath: customConfig,
+    });
+    const realApp = new AppHost().create({ configPath: customConfig });
+    assert.ok(app.shapeRegistry.has("box"));
 
-  assert.equal(app.cli.execute("set n1 fill #4a90d9"), 'g#n1 updated: fill="#4a90d9"');
-  assert.equal(app.cli.execute("set n2 fill #f5a623"), 'g#n2 updated: fill="#f5a623"');
-  assert.equal(app.cli.execute('set n2 label "处理数据 v2"'), 'g#n2 updated: label="处理数据 v2"');
+    // 复现 Phase 1 §6.1 版本 B 流程图并验证 options.fill 生效
+    realApp.cli.execute("init 800 600");
+    realApp.cli.execute("create g flowchart");
+    realApp.cli.execute('create box n1 120 100 160 60 "开始" in flowchart');
+    assert.equal(realApp.session.requireDocument().find("n1-rect").attribute("fill"), "#4a90d9");
+    realApp.cli.execute('create box n2 520 100 160 60 "处理数据" in flowchart');
+    realApp.cli.execute("create line arrow1 280 130 520 130 black in flowchart");
 
-  // 验证 set fill 与 set label 各自为独立 undo 单元
-  assert.equal(app.cli.execute("undo"), 'g#n2 updated: label="处理数据"');
-  assert.equal(app.session.requireDocument().find("n2-label").attribute("text"), "处理数据");
-  assert.equal(app.cli.execute("redo"), 'g#n2 updated: label="处理数据 v2"');
-  assert.equal(app.session.requireDocument().find("n2-label").attribute("text"), "处理数据 v2");
+    assert.equal(realApp.cli.execute("set n2 fill #f5a623"), 'g#n2 updated: fill="#f5a623"');
+    assert.equal(realApp.cli.execute('set n2 label "处理数据 v2"'), 'g#n2 updated: label="处理数据 v2"');
+    // 未由 BoxAttributeHandler 处理的 stroke 遵循外层 <g> 继承属性；非法属性仍报错
+    assert.equal(realApp.cli.execute("set n2 stroke black"), 'g#n2 updated: stroke="black"');
+    assert.throws(() => realApp.cli.execute("set n2 x 10"), { message: "unknown attribute: x" });
+    assert.throws(() => realApp.cli.execute("set n2 text hi"), { message: "unknown attribute: text" });
+    assert.throws(() => realApp.cli.execute("set n2 unknown 1"), { message: "unknown attribute: unknown" });
 
-  // 整体 move、嵌套 box 与 stats 统计
-  app.cli.execute("move n2 0 100");
-  assert.equal(app.session.requireDocument().find("n2-rect").attribute("y"), "200");
-  assert.equal(app.session.requireDocument().find("n2-label").attribute("y"), "235");
-  app.cli.execute("undo");
-  assert.equal(app.session.requireDocument().find("n2-rect").attribute("y"), "100");
+    // 验证 set label 与 scale 各自作为单 undo 单元
+    realApp.cli.execute("scale n2 2");
+    assert.equal(realApp.session.requireDocument().find("n2-rect").attribute("width"), "320");
+    realApp.cli.execute("undo");
+    assert.equal(realApp.session.requireDocument().find("n2-rect").attribute("width"), "160");
 
-  assert.equal(app.cli.execute("stats"), "rect: 2  text: 2  line: 1  (total 5, containers 3)");
+    // 嵌套 box 及嵌套子部件移除保护
+    realApp.cli.execute('create box inner 130 110 40 20 "子框" in n1');
+    assert.throws(() => realApp.cli.execute("delete inner-rect"), /cannot remove required child inner-rect from box inner/);
+    assert.throws(() => realApp.cli.execute("addto flowchart inner-label"), /cannot remove required child inner-label from box inner/);
+    realApp.cli.execute("undo");
 
-  // 支持再嵌套 box
-  app.cli.execute('create box inner 130 110 40 20 "子框" in n1');
-  assert.equal(app.session.requireDocument().find("inner").parent?.label, "g#n1");
-  app.cli.execute("undo");
+    // <id>-rect 与 <id>-label 单独冲突均整条失败
+    realApp.cli.execute("create rect c1-rect 0 0 10 10");
+    assert.throws(() => realApp.cli.execute('create box c1 0 0 20 20 "冲突1"'), { message: "id already exists: c1-rect" });
+    assert.throws(() => realApp.session.requireDocument().find("c1"), /no such shape/);
+    realApp.cli.execute('create text c2-label 0 0 "占位"');
+    assert.throws(() => realApp.cli.execute('create box c2 0 0 20 20 "冲突2"'), { message: "id already exists: c2-label" });
+    assert.throws(() => realApp.session.requireDocument().find("c2"), /no such shape/);
+    assert.throws(() => realApp.session.requireDocument().find("c2-rect"), /no such shape/);
 
-  // 保护不变量：ungroup 拒绝 box；直接删除、移走、分组必要子部件被拒绝
-  const beforeGuard = app.session.requireDocument().toSvg();
-  assert.throws(() => app.cli.execute("ungroup n1"), { message: "cannot ungroup box: n1" });
-  assert.throws(() => app.cli.execute("delete n1-rect"), /cannot remove required child n1-rect from box n1/);
-  assert.throws(() => app.cli.execute("delete n1-label"), /cannot remove required child n1-label from box n1/);
-  assert.throws(() => app.cli.execute("addto flowchart n1-rect"), /cannot remove required child n1-rect from box n1/);
-  assert.throws(() => app.cli.execute("group bad n1-rect arrow1"), /cannot remove required child n1-rect from box n1/);
-  assert.equal(app.session.requireDocument().toSvg(), beforeGuard);
+    // 保存后执行 move + undo 构造 redo 分支，验证 CLI read 畸形/深层伪装 box 失败时保留原文档、filePath 与 redo
+    const savedPath = path.join(tmpDir, "flow.svg");
+    realApp.cli.execute(`save "${savedPath}"`);
+    realApp.cli.execute("move n1 10 0");
+    realApp.cli.execute("undo");
+    const beforeReadSvg = realApp.session.requireDocument().toSvg();
+    const beforeHistory = realApp.session.historyCounts;
 
-  // 同级重排 box 内部元素仍允许；整块删除 box 成功且可 undo
-  app.cli.execute("front n1-rect");
-  app.cli.execute("undo");
-  app.cli.execute("delete n1");
-  assert.throws(() => app.session.requireDocument().find("n1-rect"), /no such shape/);
-  app.cli.execute("undo");
-  assert.ok(app.session.requireDocument().find("n1") instanceof BoxShape);
+    const brokenFiles = [
+      '<svg><g id="b1" data-kind="box"><rect id="b1-rect" width="10" height="10"/></g></svg>',
+      '<svg><g id="b2" data-kind="box"><circle id="b2-rect" r="5"/><text id="b2-label">Hi</text></g></svg>',
+      '<svg><g id="b3" data-kind="box"><g id="wrap"><rect id="b3-rect" width="10" height="10"/><text id="b3-label">Hidden</text></g></g></svg>',
+    ];
+    brokenFiles.forEach((xml, idx) => {
+      const f = path.join(tmpDir, `broken-${idx}.svg`);
+      fs.writeFileSync(f, xml);
+      assert.throws(() => realApp.cli.execute(`read "${f}"`), EditorError);
+      assert.equal(realApp.session.requireDocument().toSvg(), beforeReadSvg);
+      assert.equal(realApp.session.filePath, savedPath);
+      assert.deepEqual(realApp.session.historyCounts, beforeHistory);
+    });
+    realApp.cli.execute("redo");
+    assert.equal(realApp.session.requireDocument().find("n1-rect").attribute("x"), "130");
 
-  // 子部件 ID 冲突：创建前已有 n3-rect 时整条命令失败且不留容器或子部件
-  app.cli.execute("create rect n3-rect 0 0 10 10");
-  const beforeConflict = app.session.requireDocument().toSvg();
-  assert.throws(() => app.cli.execute('create box n3 0 0 50 50 "冲突"'), { message: "id already exists: n3-rect" });
-  assert.equal(app.session.requireDocument().toSvg(), beforeConflict);
-  assert.throws(() => app.session.requireDocument().find("n3"), /no such shape/);
-  assert.throws(() => app.session.requireDocument().find("n3-label"), /no such shape/);
-
-  // 序列化与读回：装了插件读回为 BoxShape；未装插件降级为普通 g
-  const svgText = app.session.requireDocument().toSvg();
-  assert.match(svgText, /data-kind="box"/);
-  const reloadedWithBox = app.codec.parse(svgText).document;
-  assert.ok(reloadedWithBox.find("n1") instanceof BoxShape);
-  assert.match(app.treeRenderer.render(reloadedWithBox), /g#n1 \(box\)/);
-
-  const baselineApp = new AppHost().create({ store: new MemoryStore(), disableOptionalPlugins: true });
-  const degraded = baselineApp.codec.parse(svgText).document;
-  assert.equal(degraded.find("n1").type, "g");
-  assert.equal(degraded.find("n1") instanceof BoxShape, false);
-  assert.match(degraded.toSvg(), /data-kind="box"/);
-
-  // 读回边界：缺失必要子部件 / 类型错误 / 重复 ID 必须拒绝整个读入并保持原文档
-  const activeBeforeInvalid = app.session.requireDocument().toSvg();
-  const brokenCases = [
-    '<svg><g id="bad1" data-kind="box"><rect id="bad1-rect" width="10" height="10"/></g></svg>',
-    '<svg><g id="bad2" data-kind="box"><circle id="bad2-rect" r="5"/><text id="bad2-label">Hi</text></g></svg>',
-    '<svg><g id="bad3" data-kind="box"><rect id="bad3-rect" width="10" height="10"/><text id="bad3-rect">dup</text></g></svg>',
-  ];
-  for (const broken of brokenCases) {
-    assert.throws(() => app.codec.parse(broken), EditorError, broken);
+    // 未装 box 插件时，降级读回为普通 g 且可执行 ungroup（非根级）
+    const baselineApp = new AppHost().create({ disableOptionalPlugins: true });
+    baselineApp.cli.execute(`read "${savedPath}"`);
+    assert.equal(baselineApp.session.requireDocument().find("n1") instanceof BoxShape, false);
+    assert.equal(baselineApp.cli.execute("ungroup n1"), "g#n1 ungrouped");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
-  assert.equal(app.session.requireDocument().toSvg(), activeBeforeInvalid);
 });

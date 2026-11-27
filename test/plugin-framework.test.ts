@@ -5,7 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { AppHost } from "../src/host/AppHost";
 import { PluginLoader } from "../src/host/PluginLoader";
-import type { AttributeContext, AttributeHandler } from "../src/kernel/extension/AttributeHandler";
+import type { AttributeContext, AttributeHandler, ReadonlyShapeView } from "../src/kernel/extension/AttributeHandler";
 import type { Shape } from "../src/kernel/domain/Shape";
 import type { ShapeProvider } from "../src/kernel/extension/ShapeProvider";
 import { MemoryStore } from "./helpers/MemoryStore";
@@ -34,7 +34,7 @@ test("AttributeHandler priority, tie rejection, partial rollback, recursion guar
   // 1. 部分修改后抛错：完整回滚且不转入默认处理，保留 undo/redo 历史
   class PartialFailHandler implements AttributeHandler {
     get name(): string { return "partial-fail"; }
-    handles(shape: Shape, attr: string): boolean { return shape.id === "grp" && attr === "theme"; }
+    handles(shape: ReadonlyShapeView, attr: string): boolean { return shape.id === "grp" && attr === "theme"; }
     apply(_shape: Shape, _attr: string, value: string, ctx: AttributeContext): void {
       ctx.setShapeAttribute("r1", "fill", value);
       throw new Error("simulated mid-transaction failure");
@@ -56,7 +56,7 @@ test("AttributeHandler priority, tie rejection, partial rollback, recursion guar
   // 2. 重入保护：处理器向自身递归委托时报错并回滚
   class RecursiveHandler implements AttributeHandler {
     get name(): string { return "recursive"; }
-    handles(shape: Shape, attr: string): boolean { return shape.id === "r1" && attr === "loop"; }
+    handles(shape: ReadonlyShapeView, attr: string): boolean { return shape.id === "r1" && attr === "loop"; }
     apply(shape: Shape, attr: string, value: string, ctx: AttributeContext): void {
       ctx.setShapeAttribute(shape.id, attr, value);
     }
@@ -64,16 +64,16 @@ test("AttributeHandler priority, tie rejection, partial rollback, recursion guar
   app.attributeRegistry.register(new RecursiveHandler());
   assert.throws(() => app.cli.execute("set r1 loop x"), /recursive attribute delegation detected on r1\.loop/);
 
-  // 3. read() 抛非 EditorError 时被包装为 EditorError，不崩溃进程；只写处理器无 read() 时不输出 undefined
+  // 3. read() 抛非 EditorError 时被包装为 EditorError；只写处理器 set/undo 均不输出 undefined
   class BadReadHandler implements AttributeHandler {
     get name(): string { return "bad-read"; }
-    handles(shape: Shape, attr: string): boolean { return shape.id === "r2" && attr === "broken-read"; }
+    handles(shape: ReadonlyShapeView, attr: string): boolean { return shape.id === "r2" && attr === "broken-read"; }
     apply(shape: Shape, _attr: string, value: string): void { shape.set("fill", value); }
     read(): string { throw new Error("read exploded"); }
   }
   class WriteOnlyVirtualHandler implements AttributeHandler {
     get name(): string { return "write-only"; }
-    handles(shape: Shape, attr: string): boolean { return shape.id === "r2" && attr === "alias-color"; }
+    handles(shape: ReadonlyShapeView, attr: string): boolean { return shape.id === "r2" && attr === "alias-color"; }
     apply(shape: Shape, _attr: string, value: string): void { shape.set("fill", value); }
   }
   app.attributeRegistry.register(new BadReadHandler());
@@ -81,22 +81,22 @@ test("AttributeHandler priority, tie rejection, partial rollback, recursion guar
   assert.throws(() => app.cli.execute("set r2 broken-read pink"), /attribute handler 'bad-read' failed: read exploded/);
   assert.equal(app.session.requireDocument().find("r2").attribute("fill"), "green");
   assert.equal(app.cli.execute("set r2 alias-color teal"), 'rect#r2 updated: alias-color="teal"');
-  app.cli.execute("undo");
+  assert.equal(app.cli.execute("undo"), "undone: rect#r2 alias-color");
   assert.equal(app.session.requireDocument().find("r2").attribute("fill"), "green");
 
   // 4. 多处理器优先级与平局冲突规则
   class LowPriorityHandler implements AttributeHandler {
     get name(): string { return "low-fill"; }
     get priority(): number { return 1; }
-    handles(shape: Shape, attr: string): boolean { return shape.id === "r2" && attr === "accent"; }
+    handles(shape: ReadonlyShapeView, attr: string): boolean { return shape.id === "r2" && attr === "accent"; }
     apply(shape: Shape, _attr: string, _value: string): void { shape.set("fill", "yellow"); }
   }
   class HighPriorityHandler implements AttributeHandler {
     get name(): string { return "high-fill"; }
     get priority(): number { return 10; }
-    handles(shape: Shape, attr: string): boolean { return shape.id === "r2" && attr === "accent"; }
+    handles(shape: ReadonlyShapeView, attr: string): boolean { return shape.id === "r2" && attr === "accent"; }
     apply(shape: Shape, _attr: string, value: string): void { shape.set("fill", value); }
-    read(shape: Shape): string | undefined { return shape.attribute("fill"); }
+    read(shape: ReadonlyShapeView): string | undefined { return shape.attribute("fill"); }
   }
   app.attributeRegistry.register(new LowPriorityHandler());
   app.attributeRegistry.register(new HighPriorityHandler());
@@ -109,7 +109,7 @@ test("AttributeHandler priority, tie rejection, partial rollback, recursion guar
   class TiedPriorityHandler implements AttributeHandler {
     get name(): string { return "tied-fill"; }
     get priority(): number { return 10; }
-    handles(shape: Shape, attr: string): boolean { return shape.id === "r2" && attr === "accent"; }
+    handles(shape: ReadonlyShapeView, attr: string): boolean { return shape.id === "r2" && attr === "accent"; }
     apply(shape: Shape): void { shape.set("fill", "pink"); }
   }
   app.attributeRegistry.register(new TiedPriorityHandler());
@@ -161,6 +161,25 @@ test("ShapeRegistry tie rejection, TreeRenderer error wrapping, and post-commit 
   unsubscribe!();
   app.cli.execute("init");
   assert.equal(eventCount, 1);
+
+  // 4. 重复激活同名空 contributes 插件拒绝；多个 isDefaultGroup 拒绝
+  const dupErrors: string[] = [];
+  const isolated = new AppHost().create({ store: new MemoryStore(), disableOptionalPlugins: true, reportError: m => dupErrors.push(m) });
+  assert.equal(isolated.pluginManager.activatePlugin({ name: "empty-event-plugin", contributes: {}, plugin: { activate() {} } }), true);
+  assert.equal(isolated.pluginManager.activatePlugin({ name: "empty-event-plugin", contributes: {}, plugin: { activate() {} } }), false);
+  assert.ok(dupErrors.some(e => e === "error: duplicate registration: plugins/empty-event-plugin"));
+
+  assert.throws(
+    () => isolated.shapeRegistry.register({
+      name: "g-dup",
+      helpSyntax: "create g-dup <id>",
+      isDefaultGroup: true,
+      create: () => { throw new Error("unused"); },
+      matchesSvg: () => false,
+      fromSvg: () => { throw new Error("unused"); },
+    }),
+    /duplicate default container provider/,
+  );
 });
 
 test("PluginLoader handles all failure modes, invalid config keys, class export, npm packages with exports, and contract validation", () => {

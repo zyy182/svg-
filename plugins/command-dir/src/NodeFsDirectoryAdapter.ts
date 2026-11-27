@@ -1,26 +1,29 @@
 import * as fs from "node:fs";
-import { EditorError } from "../../../src/kernel/domain/EditorError";
 import type { DirectoryEntry, DirectoryEntryKind, DirectoryReader } from "./DirectoryReader";
 
+export type FsReaddirSync = (dirPath: string, options: { withFileTypes: true }) => readonly fs.Dirent[];
+
 /**
- * 适配器模式 Adapter（适配器）：将 Node.js 原生 fs.readdirSync（Adaptee）适配为 DirectoryReader 接口。
- * 不跟随符号链接目标，仅识别直接子项类型，并将底层系统异常转换为统一的领域错误。
+ * 适配器模式 Adapter（面向对象端口适配器）：
+ * 持有可替换的 Node.js 目录读取原语（默认 fs.readdirSync），将底层 fs.Dirent[] 适配为领域无关的 DirectoryEntry[]。
+ * 不跟随符号链接目标；底层读取或分类异常统一包装为普通 Error 向上抛给 Client（DirCommand）转为领域错误。
  */
 export class NodeFsDirectoryAdapter implements DirectoryReader {
-  readEntries(dirPath: string): readonly DirectoryEntry[] {
-    let rawEntries: fs.Dirent[];
-    try {
-      rawEntries = fs.readdirSync(dirPath, { withFileTypes: true });
-    } catch {
-      throw new EditorError(`cannot read directory: ${dirPath}`);
-    }
+  constructor(private readonly readdir: FsReaddirSync = (target, opts) => fs.readdirSync(target, opts)) {}
 
-    const entries: DirectoryEntry[] = [];
-    for (const dirent of rawEntries) {
-      if (dirent.name === "." || dirent.name === "..") continue;
-      entries.push({ name: dirent.name, kind: this.classify(dirent) });
+  readEntries(dirPath: string): readonly DirectoryEntry[] {
+    try {
+      const rawEntries = this.readdir(dirPath, { withFileTypes: true });
+      const entries: DirectoryEntry[] = [];
+      for (const dirent of rawEntries) {
+        if (dirent.name === "." || dirent.name === "..") continue;
+        entries.push({ name: dirent.name, kind: this.classify(dirent) });
+      }
+      return entries;
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(`failed to read directory '${dirPath}': ${detail}`);
     }
-    return entries;
   }
 
   private classify(dirent: fs.Dirent): DirectoryEntryKind {

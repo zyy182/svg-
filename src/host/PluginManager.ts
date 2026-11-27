@@ -1,13 +1,9 @@
 import type { DocumentSession } from "../kernel/application/DocumentSession";
-import type { CommandRegistry } from "../kernel/cli/CommandRegistry";
-import type { AttributeHandler } from "../kernel/extension/AttributeHandler";
-import type { AttributeHandlerRegistry } from "../kernel/extension/AttributeHandlerRegistry";
-import type { CommandProvider } from "../kernel/extension/CommandProvider";
+import { CommandRegistry } from "../kernel/cli/CommandRegistry";
+import { AttributeHandlerRegistry } from "../kernel/extension/AttributeHandlerRegistry";
 import type { PluginContributes, PluginModule } from "../kernel/extension/PluginContext";
-import type { ShapeProvider } from "../kernel/extension/ShapeProvider";
-import type { ShapeRegistry } from "../kernel/extension/ShapeRegistry";
-import type { TreeDecorator } from "../kernel/extension/TreeDecorator";
-import type { TreeDecoratorRegistry } from "../kernel/extension/TreeDecoratorRegistry";
+import { ShapeRegistry } from "../kernel/extension/ShapeRegistry";
+import { TreeDecoratorRegistry } from "../kernel/extension/TreeDecoratorRegistry";
 import { StagedPluginContext } from "./StagedPluginContext";
 
 export interface PluginActivationSpec {
@@ -22,10 +18,10 @@ export type ErrorReporter = (message: string) => void;
 
 /**
  * 统一插件管理器（装配层）：
- * 方式 A（代码装配）与方式 B（配置装配）必须共用此注册、契约校验、清单核对、防重与失败回滚路径。
+ * 方式 A（代码装配）与方式 B（配置装配）共用同一事务化激活、内核契约校验、清单核对、防重与失败回滚路径。
  */
 export class PluginManager {
-  private readonly loadedPlugins: string[] = [];
+  private readonly loadedPlugins = new Set<string>();
 
   constructor(
     private readonly session: DocumentSession,
@@ -48,8 +44,12 @@ export class PluginManager {
    * 事务性地激活单个插件：任何激活错误、契约不合法、重复注册或清单不一致均全部回滚，不影响既有状态。
    */
   activatePlugin(spec: PluginActivationSpec): boolean {
-    const staged = new StagedPluginContext();
+    if (this.loadedPlugins.has(spec.name)) {
+      this.emitError(`error: duplicate registration: plugins/${spec.name}`);
+      return false;
+    }
 
+    const staged = new StagedPluginContext();
     try {
       spec.plugin.activate(staged, spec.options);
     } catch (error) {
@@ -58,34 +58,20 @@ export class PluginManager {
       return false;
     }
 
-    // 1. 激活期前置校验所有扩展实现的方法签名与数值约束，避免运行期崩溃
-    const contractFailure = this.validateStagedContracts(staged);
-    if (contractFailure) {
-      this.emitError(`error: plugin failed to activate: ${spec.name} (${contractFailure})`);
+    // 1. 直接复用四个内核注册表的统一静态契约校验，消除双份校验漂移
+    try {
+      this.validateStagedContracts(staged);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      this.emitError(`error: plugin failed to activate: ${spec.name} (${reason.replace(/[\r\n]+/g, " ")})`);
       return false;
     }
 
-    const categories: readonly {
-      readonly key: keyof PluginContributes;
-      readonly items: readonly { readonly name: string }[];
-      readonly exists: (name: string) => boolean;
-    }[] = [
-      { key: "shapes", items: staged.shapes, exists: name => this.shapes.has(name) },
-      { key: "commands", items: staged.commands, exists: name => this.commands.has(name) },
-      { key: "decorators", items: staged.decorators, exists: name => this.decorators.has(name) },
-      { key: "attributes", items: staged.attributes, exists: name => this.attributes.has(name) },
-    ];
-
-    // 2. 防重复检查（包括插件内部重复及与已有注册表重复）
-    for (const category of categories) {
-      const seenInPlugin = new Set<string>();
-      for (const item of category.items) {
-        if (seenInPlugin.has(item.name) || category.exists(item.name)) {
-          this.emitError(`error: duplicate registration: ${category.key}/${item.name}`);
-          return false;
-        }
-        seenInPlugin.add(item.name);
-      }
+    // 2. 防重复检查（含插件内部重名、跨插件重名及多默认容器冲突）
+    const duplicateError = this.findDuplicateRegistration(staged);
+    if (duplicateError) {
+      this.emitError(duplicateError);
+      return false;
     }
 
     // 3. 校验 contributes 声明与实际注册集合是否完全一致
@@ -117,87 +103,43 @@ export class PluginManager {
       }
     }
 
-    this.loadedPlugins.push(spec.name);
+    this.loadedPlugins.add(spec.name);
     return true;
   }
 
-  private validateStagedContracts(staged: StagedPluginContext): string | undefined {
-    for (const provider of staged.shapes) {
-      const err = this.validateShape(provider);
-      if (err) return err;
-    }
-    for (const provider of staged.commands) {
-      const err = this.validateCommand(provider);
-      if (err) return err;
-    }
-    for (const decorator of staged.decorators) {
-      const err = this.validateDecorator(decorator);
-      if (err) return err;
-    }
-    for (const handler of staged.attributes) {
-      const err = this.validateAttributeHandler(handler);
-      if (err) return err;
-    }
+  private validateStagedContracts(staged: StagedPluginContext): void {
+    for (const provider of staged.shapes) ShapeRegistry.validate(provider);
+    for (const provider of staged.commands) CommandRegistry.validate(provider);
+    for (const decorator of staged.decorators) TreeDecoratorRegistry.validate(decorator);
+    for (const handler of staged.attributes) AttributeHandlerRegistry.validate(handler);
     for (const sub of staged.subscriptions) {
-      if (typeof sub.listener !== "function") return "session event listener must be a function";
+      if (typeof sub.listener !== "function") throw new Error("session event listener must be a function");
     }
-    return undefined;
   }
 
-  private validateShape(provider: ShapeProvider): string | undefined {
-    if (!provider || typeof provider !== "object" || typeof provider.name !== "string" || !provider.name.trim()) {
-      return "invalid shapes registration name";
+  private findDuplicateRegistration(staged: StagedPluginContext): string | undefined {
+    const categories: readonly {
+      readonly key: keyof PluginContributes;
+      readonly items: readonly { readonly name: string }[];
+      readonly exists: (name: string) => boolean;
+    }[] = [
+      { key: "shapes", items: staged.shapes, exists: name => this.shapes.has(name) },
+      { key: "commands", items: staged.commands, exists: name => this.commands.has(name) },
+      { key: "decorators", items: staged.decorators, exists: name => this.decorators.has(name) },
+      { key: "attributes", items: staged.attributes, exists: name => this.attributes.has(name) },
+    ];
+    for (const category of categories) {
+      const seen = new Set<string>();
+      for (const item of category.items) {
+        if (seen.has(item.name) || category.exists(item.name)) {
+          return `error: duplicate registration: ${category.key}/${item.name}`;
+        }
+        seen.add(item.name);
+      }
     }
-    if (typeof provider.helpSyntax !== "string" || !provider.helpSyntax.trim()) {
-      return `shape provider '${provider.name}' missing helpSyntax`;
-    }
-    if (typeof provider.create !== "function" || typeof provider.matchesSvg !== "function" || typeof provider.fromSvg !== "function") {
-      return `shape provider '${provider.name}' missing required methods`;
-    }
-    if (provider.svgMatchPriority !== undefined && (typeof provider.svgMatchPriority !== "number" || !Number.isFinite(provider.svgMatchPriority))) {
-      return `shape provider '${provider.name}' svgMatchPriority must be a finite number`;
-    }
-    return undefined;
-  }
-
-  private validateCommand(provider: CommandProvider): string | undefined {
-    if (!provider || typeof provider !== "object" || typeof provider.name !== "string" || !provider.name.trim()) {
-      return "invalid commands registration name";
-    }
-    if (typeof provider.syntax !== "string" || !provider.syntax.trim()) {
-      return `command provider '${provider.name}' missing syntax`;
-    }
-    if (typeof provider.needsDocument !== "boolean" || typeof provider.create !== "function") {
-      return `command provider '${provider.name}' missing required contract fields`;
-    }
-    return undefined;
-  }
-
-  private validateDecorator(decorator: TreeDecorator): string | undefined {
-    if (!decorator || typeof decorator !== "object" || typeof decorator.name !== "string" || !decorator.name.trim()) {
-      return "invalid decorators registration name";
-    }
-    if (typeof decorator.decorate !== "function") {
-      return `tree decorator '${decorator.name}' missing decorate method`;
-    }
-    if (decorator.order !== undefined && (typeof decorator.order !== "number" || !Number.isFinite(decorator.order))) {
-      return `tree decorator '${decorator.name}' order must be a finite number`;
-    }
-    return undefined;
-  }
-
-  private validateAttributeHandler(handler: AttributeHandler): string | undefined {
-    if (!handler || typeof handler !== "object" || typeof handler.name !== "string" || !handler.name.trim()) {
-      return "invalid attributes registration name";
-    }
-    if (typeof handler.handles !== "function" || typeof handler.apply !== "function") {
-      return `attribute handler '${handler.name}' missing handles or apply method`;
-    }
-    if (handler.read !== undefined && typeof handler.read !== "function") {
-      return `attribute handler '${handler.name}' read must be a function`;
-    }
-    if (handler.priority !== undefined && (typeof handler.priority !== "number" || !Number.isFinite(handler.priority))) {
-      return `attribute handler '${handler.name}' priority must be a finite number`;
+    const defaultContainers = staged.shapes.filter(provider => provider.isDefaultGroup === true);
+    if (defaultContainers.length > 1 || (defaultContainers.length === 1 && this.shapes.hasDefaultGroup())) {
+      return `error: duplicate registration: shapes/${defaultContainers[0]!.name}`;
     }
     return undefined;
   }

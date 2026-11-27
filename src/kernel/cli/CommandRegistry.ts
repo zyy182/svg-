@@ -37,8 +37,26 @@ export class CommandRegistry {
     this.helpFooter = footer;
   }
 
+  static validate(provider: CommandProvider): void {
+    if (!provider || typeof provider !== "object") {
+      throw new EditorError("invalid command provider: expected object");
+    }
+    if (typeof provider.name !== "string" || !/^\S+$/.test(provider.name)) {
+      throw new EditorError("invalid command provider: name must be a non-empty token without whitespace");
+    }
+    if (typeof provider.syntax !== "string" || !provider.syntax.trim()) {
+      throw new EditorError(`invalid command provider '${provider.name}': missing syntax`);
+    }
+    if (typeof provider.needsDocument !== "boolean") {
+      throw new EditorError(`invalid command provider '${provider.name}': needsDocument must be boolean`);
+    }
+    if (typeof provider.create !== "function") {
+      throw new EditorError(`invalid command provider '${provider.name}': missing create method`);
+    }
+  }
+
   register(provider: CommandProvider): void {
-    this.validateProvider(provider);
+    CommandRegistry.validate(provider);
     if (this.providers.has(provider.name)) {
       throw new EditorError(`duplicate registration: commands/${provider.name}`);
     }
@@ -67,23 +85,5 @@ export class CommandRegistry {
     const tail = [shapeLines, this.helpFooter].filter(Boolean).join("\n");
     if (tail) sections.push(tail);
     return sections.join("\n\n");
-  }
-
-  private validateProvider(provider: CommandProvider): void {
-    if (!provider || typeof provider !== "object") {
-      throw new EditorError("invalid command provider: expected object");
-    }
-    if (typeof provider.name !== "string" || !provider.name.trim()) {
-      throw new EditorError("invalid command provider: missing name");
-    }
-    if (typeof provider.syntax !== "string" || !provider.syntax.trim()) {
-      throw new EditorError(`invalid command provider '${provider.name}': missing syntax`);
-    }
-    if (typeof provider.needsDocument !== "boolean") {
-      throw new EditorError(`invalid command provider '${provider.name}': needsDocument must be boolean`);
-    }
-    if (typeof provider.create !== "function") {
-      throw new EditorError(`invalid command provider '${provider.name}': missing create method`);
-    }
   }
 }

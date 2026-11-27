@@ -35,7 +35,8 @@ export abstract class EditCommand extends Command {
     if (!this.before) throw new EditorError("command has not been executed");
     const restored = this.before.clone();
     this.session.replaceForEdit(restored, "undo", this.after);
-    return this.undoFeedback(this.before);
+    // 传入克隆后的活动文档而非原始 Memento this.before，杜绝扩展 read() 钩子污染历史快照
+    return this.undoFeedback(restored);
   }
 
   override redo(): string {

@@ -78,5 +78,4 @@ export abstract class CompositeShape extends Shape implements ShapeContainer {
 
   override summary(): string { return `${this.label} ${this.paintSummary()}`.trimEnd(); }
   protected override contentSvg(): string { return this.items.map(child => child.toSvg()).join(""); }
-  protected override ownContentSignature(): string { return ""; }
 }

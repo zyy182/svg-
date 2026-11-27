@@ -1,18 +1,42 @@
 import type { Document } from "../domain/Document";
 import { EditorError } from "../domain/EditorError";
 import type { Shape } from "../domain/Shape";
-import type { AttributeContext, AttributeHandler, ReadonlyDocumentView } from "./AttributeHandler";
+import type {
+  AttributeContext,
+  AttributeHandler,
+  AttributeReadContext,
+  ReadonlyDocumentView,
+  ReadonlyShapeView,
+} from "./AttributeHandler";
 
 /**
  * 属性处理器注册表（内核侧）。
- * 负责处理器契约校验、优先级裁决、平局冲突拒绝、重入保护与异常规范化（失败绝不回退默认属性处理）。
+ * 负责契约校验、真只读查询隔离、优先级裁决、平局冲突拒绝、重入保护与异常规范化（失败绝不回退默认处理）。
  */
 export class AttributeHandlerRegistry {
   private static readonly maxDelegationDepth = 16;
   private readonly handlers = new Map<string, AttributeHandler>();
 
+  static validate(handler: AttributeHandler): void {
+    if (!handler || typeof handler !== "object") {
+      throw new EditorError("invalid attribute handler: expected object");
+    }
+    if (typeof handler.name !== "string" || !/^\S+$/.test(handler.name)) {
+      throw new EditorError("invalid attribute handler: name must be a non-empty token without whitespace");
+    }
+    if (typeof handler.handles !== "function" || typeof handler.apply !== "function") {
+      throw new EditorError(`invalid attribute handler '${handler.name}': missing handles or apply method`);
+    }
+    if (handler.read !== undefined && typeof handler.read !== "function") {
+      throw new EditorError(`invalid attribute handler '${handler.name}': read must be a function`);
+    }
+    if (handler.priority !== undefined && (typeof handler.priority !== "number" || !Number.isFinite(handler.priority))) {
+      throw new EditorError(`invalid attribute handler '${handler.name}': priority must be a finite number`);
+    }
+  }
+
   register(handler: AttributeHandler): void {
-    this.validateHandler(handler);
+    AttributeHandlerRegistry.validate(handler);
     if (this.handlers.has(handler.name)) {
       throw new EditorError(`duplicate registration: attributes/${handler.name}`);
     }
@@ -31,13 +55,15 @@ export class AttributeHandlerRegistry {
     this.applyInternal(document, shapeId, attr, value, new Set<string>(), 0);
   }
 
+  /** 读取属性当前值，返回 { value, handledByWriteOnly } 供命令生成精准反馈。 */
   read(document: Document, shapeId: string, attr: string): string | undefined {
     const shape = document.find(shapeId);
-    const context = this.createContext(document, new Set<string>(), 0, true);
-    const matched = this.resolveHandler(shape, attr, context);
+    const shapeView = this.toReadonlyShape(shape);
+    const readContext = this.createReadContext(document);
+    const matched = this.resolveHandler(shapeView, attr, readContext);
     if (matched?.read) {
       try {
-        return matched.read(shape, attr, context);
+        return matched.read(shapeView, attr, readContext);
       } catch (error) {
         if (error instanceof EditorError) throw error;
         const reason = error instanceof Error ? error.message : String(error);
@@ -45,6 +71,15 @@ export class AttributeHandlerRegistry {
       }
     }
     return shape.attribute(attr);
+  }
+
+  /** 判断指定属性是否命中了一个未提供 read() 的只写型处理器。 */
+  isWriteOnlyHandled(document: Document, shapeId: string, attr: string): boolean {
+    const shape = document.find(shapeId);
+    const shapeView = this.toReadonlyShape(shape);
+    const readContext = this.createReadContext(document);
+    const matched = this.resolveHandler(shapeView, attr, readContext);
+    return Boolean(matched && !matched.read && shape.attribute(attr) === undefined);
   }
 
   private applyInternal(
@@ -60,8 +95,9 @@ export class AttributeHandlerRegistry {
       throw new EditorError(`recursive attribute delegation detected on ${shapeId}.${attr}`);
     }
     const shape = document.find(shapeId);
-    const readOnlyContext = this.createContext(document, activeStack, depth, true);
-    const matched = this.resolveHandler(shape, attr, readOnlyContext);
+    const shapeView = this.toReadonlyShape(shape);
+    const readContext = this.createReadContext(document);
+    const matched = this.resolveHandler(shapeView, attr, readContext);
 
     if (!matched) {
       shape.set(attr, value);
@@ -70,7 +106,12 @@ export class AttributeHandlerRegistry {
 
     activeStack.add(key);
     try {
-      const writeContext = this.createContext(document, activeStack, depth + 1, false);
+      const writeContext: AttributeContext = {
+        document: readContext.document,
+        setShapeAttribute: (id: string, targetAttr: string, targetValue: string) => {
+          this.applyInternal(document, id, targetAttr, targetValue, activeStack, depth + 1);
+        },
+      };
       matched.apply(shape, attr, value, writeContext);
     } catch (error) {
       if (error instanceof EditorError) throw error;
@@ -81,31 +122,37 @@ export class AttributeHandlerRegistry {
     }
   }
 
-  private createContext(
-    document: Document,
-    activeStack: Set<string>,
-    depth: number,
-    readOnly: boolean,
-  ): AttributeContext {
+  private toReadonlyShape(shape: Shape): ReadonlyShapeView {
+    const container = shape.asContainer();
+    const childIds = Object.freeze((container?.children ?? []).map(child => child.id));
+    return Object.freeze({
+      id: shape.id,
+      type: shape.type,
+      label: shape.label,
+      parentLabel: shape.parent?.label,
+      isContainer: container !== undefined,
+      childIds,
+      attribute: (key: string) => shape.attribute(key),
+      metadataValue: (key: string) => shape.metadataValue(key),
+      summary: () => shape.summary(),
+    });
+  }
+
+  private createReadContext(document: Document): AttributeReadContext {
     const view: ReadonlyDocumentView = {
       get size(): readonly [number, number] { return document.size; },
-      find: (id: string) => document.find(id),
+      find: (id: string) => this.toReadonlyShape(document.find(id)),
       has: (id: string) => document.all().some(item => item.id === id),
       allIds: () => document.all().map(item => item.id),
     };
-    return {
-      document: view,
-      getShape: (id: string) => document.find(id),
-      setShapeAttribute: (id: string, attr: string, value: string) => {
-        if (readOnly) {
-          throw new EditorError("attribute handler cannot mutate document during handles/read");
-        }
-        this.applyInternal(document, id, attr, value, activeStack, depth);
-      },
-    };
+    return { document: view };
   }
 
-  private resolveHandler(shape: Shape, attr: string, context: AttributeContext): AttributeHandler | undefined {
+  private resolveHandler(
+    shape: ReadonlyShapeView,
+    attr: string,
+    context: AttributeReadContext,
+  ): AttributeHandler | undefined {
     const matched = [...this.handlers.values()].filter(handler => {
       try {
         return handler.handles(shape, attr, context);
@@ -127,23 +174,5 @@ export class AttributeHandlerRegistry {
       throw new EditorError(`ambiguous attribute handlers for ${shape.id}.${attr}: ${names}`);
     }
     return tied[0];
-  }
-
-  private validateHandler(handler: AttributeHandler): void {
-    if (!handler || typeof handler !== "object") {
-      throw new EditorError("invalid attribute handler: expected object");
-    }
-    if (typeof handler.name !== "string" || !handler.name.trim()) {
-      throw new EditorError("invalid attribute handler: missing name");
-    }
-    if (typeof handler.handles !== "function" || typeof handler.apply !== "function") {
-      throw new EditorError(`invalid attribute handler '${handler.name}': missing handles or apply method`);
-    }
-    if (handler.read !== undefined && typeof handler.read !== "function") {
-      throw new EditorError(`invalid attribute handler '${handler.name}': read must be a function`);
-    }
-    if (handler.priority !== undefined && (typeof handler.priority !== "number" || !Number.isFinite(handler.priority))) {
-      throw new EditorError(`invalid attribute handler '${handler.name}': priority must be a finite number`);
-    }
   }
 }

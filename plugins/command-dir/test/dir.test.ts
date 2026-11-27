@@ -44,11 +44,9 @@ test("dir command logic works independently with a DirectoryReader test double",
   registry.register(new DirCommandProvider(reader));
   const cli = new Cli(session, registry);
 
-  // 未初始化 SVG 文档时可用
   reader.setEntries([]);
   assert.equal(cli.execute("dir"), "(empty directory)");
 
-  // 混合文件、目录、隐藏项、. / .. 及符号链接，验证分组与稳定排序
   reader.setEntries([
     { name: "z.svg", kind: "file" },
     { name: ".", kind: "dir" },
@@ -59,6 +57,7 @@ test("dir command logic works independently with a DirectoryReader test double",
     { name: ".git", kind: "dir" },
     { name: "demo.svg", kind: "file" },
     { name: "latest.svg", kind: "link" },
+    { name: "pipe.sock", kind: "other" },
   ]);
 
   const expected = [
@@ -69,11 +68,13 @@ test("dir command logic works independently with a DirectoryReader test double",
     "[FILE]  demo.svg",
     "[FILE]  z.svg",
     "[LINK]  latest.svg",
+    "[OTHER]  pipe.sock",
   ].join("\n");
   assert.equal(cli.execute("dir"), expected);
 
   // 颠倒输入顺序，输出必须完全稳定
   reader.setEntries([
+    { name: "pipe.sock", kind: "other" },
     { name: "latest.svg", kind: "link" },
     { name: "demo.svg", kind: "file" },
     { name: ".git", kind: "dir" },
@@ -84,17 +85,26 @@ test("dir command logic works independently with a DirectoryReader test double",
   ]);
   assert.equal(cli.execute("dir"), expected);
 
-  // 读取失败输出指定错误，且随后仍可执行其他命令
   reader.setFail(true);
   assert.throws(() => cli.execute("dir"), { message: "cannot read directory: /virtual/work" });
   reader.setEntries([{ name: "recovered.svg", kind: "file" }]);
   assert.equal(cli.execute("dir"), "[FILE]  recovered.svg");
 
-  // 拒绝额外参数
   assert.throws(() => cli.execute("dir subdir"), /invalid arguments/);
 });
 
-test("dir works with real NodeFsDirectoryAdapter on temporary directories and preserves document/history", () => {
+test("NodeFsDirectoryAdapter supports injected Adaptee and handles real files, directories, symlinks, dangling links and ENOTDIR", () => {
+  // 1. 验证适配器可注入自定义底层原语（分类 other 及异常封装）
+  const fakeDirent = {
+    name: "fifo",
+    isSymbolicLink: () => false,
+    isDirectory: () => false,
+    isFile: () => false,
+  } as fs.Dirent;
+  const customAdapter = new NodeFsDirectoryAdapter(() => [fakeDirent]);
+  assert.deepEqual(customAdapter.readEntries("/mock"), [{ name: "fifo", kind: "other" }]);
+
+  // 2. 真实临时目录集成测试（含普通目录、隐藏项、文件/目录/悬空符号链接、ENOTDIR）
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "svg-dir-real-"));
   const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), "svg-dir-empty-"));
   const otherDir = fs.mkdtempSync(path.join(os.tmpdir(), "svg-dir-other-"));
@@ -105,33 +115,46 @@ test("dir works with real NodeFsDirectoryAdapter on temporary directories and pr
     fs.writeFileSync(path.join(workDir, ".env"), "A=1");
     fs.writeFileSync(path.join(workDir, "demo.svg"), "<svg/>");
 
-    // 验证真实适配器直接读取
-    const adapter = new NodeFsDirectoryAdapter();
-    const entries = adapter.readEntries(workDir);
-    assert.equal(entries.length, 5);
+    let hasSymlinks = false;
+    try {
+      fs.symlinkSync(path.join(workDir, "demo.svg"), path.join(workDir, "link-file.svg"));
+      fs.symlinkSync(path.join(workDir, "docs"), path.join(workDir, "link-dir"));
+      fs.symlinkSync(path.join(workDir, "nonexistent-target"), path.join(workDir, "link-dangling"));
+      hasSymlinks = true;
+    } catch {
+      // Windows 无符号链接权限时安全跳过 symlink 项，其余真实断言照常执行
+    }
 
-    // 验证空目录与不存在目录
     const emptyApp = new AppHost().create({ workingDirectory: emptyDir });
     assert.equal(emptyApp.cli.execute("dir"), "(empty directory)");
-    const missingApp = new AppHost().create({ workingDirectory: path.join(workDir, "nonexistent") });
-    assert.throws(() => missingApp.cli.execute("dir"), { message: `cannot read directory: ${path.join(workDir, "nonexistent")}` });
 
-    // 验证代码装配与配置装配对同一固定目录输出逐字节一致
+    // 不存在目录与普通文件（ENOTDIR）均统一报 cannot read directory: <path>
+    const missingPath = path.join(workDir, "nonexistent");
+    const missingApp = new AppHost().create({ workingDirectory: missingPath });
+    assert.throws(() => missingApp.cli.execute("dir"), { message: `cannot read directory: ${missingPath}` });
+    const fileAsDir = path.join(workDir, "demo.svg");
+    const notDirApp = new AppHost().create({ workingDirectory: fileAsDir });
+    assert.throws(() => notDirApp.cli.execute("dir"), { message: `cannot read directory: ${fileAsDir}` });
+
+    // 代码装配与配置装配输出逐字节一致
     const configPath = path.resolve("plugins.config.json");
     const codeApp = new AppHost().create({ workingDirectory: workDir });
     const configApp = new AppHost().create({ workingDirectory: workDir, configPath });
     const outA = codeApp.cli.execute("dir");
     const outB = configApp.cli.execute("dir");
     assert.equal(outA, outB);
-    assert.equal(outA, [
+
+    const expectedLines = [
       "[DIR]  .hidden-dir",
       "[DIR]  docs",
       "[FILE]  .env",
       "[FILE]  demo.svg",
       "[FILE]  package.json",
-    ].join("\n"));
+      ...(hasSymlinks ? ["[LINK]  link-dangling", "[LINK]  link-dir", "[LINK]  link-file.svg"] : []),
+    ];
+    assert.equal(outA, expectedLines.join("\n"));
 
-    // 验证已有文档时 read/save 不改变 dir 工作目录，且 dir 成功/失败均不改变文档及 undo/redo 历史
+    // 已有文档时 read/save 不改变 dir 工作目录，且 dir 不影响文档与 undo/redo 历史
     const externalSvg = path.join(otherDir, "saved.svg");
     codeApp.cli.execute("init 400 300");
     codeApp.cli.execute("create rect r1 0 0 10 10");

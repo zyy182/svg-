@@ -10,7 +10,6 @@ import { TreeRenderer } from "../kernel/extension/TreeRenderer";
 import { SvgCodec } from "../kernel/infrastructure/SvgCodec";
 import { SvgFileStore } from "../kernel/infrastructure/SvgFileStore";
 import { BuiltinAssembly } from "./BuiltinAssembly";
-import { PluginLoader } from "./PluginLoader";
 import { type ErrorReporter, PluginManager } from "./PluginManager";
 
 export interface AppHostOptions {
@@ -19,6 +18,8 @@ export interface AppHostOptions {
   readonly reportError?: ErrorReporter;
   /** 不传则走方式 A（代码装配）；传入路径则走方式 B（配置装配）。 */
   readonly configPath?: string;
+  /** 方式 A 下传递给各可选插件的可选参数表（键为插件名或目录路径）。 */
+  readonly pluginOptions?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   /** 为 true 时禁用全部可选插件，仅保留内置命令与内置六类图形（用于 Phase 1 兼容性基线）。 */
   readonly disableOptionalPlugins?: boolean;
 }
@@ -36,8 +37,7 @@ export interface AssembledApp {
 }
 
 /**
- * 宿主组合根工厂：装配内核各注册表、会话、存储适配器以及方式 A / 方式 B 插件体系。
- * 方式 B 与 --no-plugins 不会加载 CodeAssembly 模块，保持与可选插件源码的完全隔离。
+ * 宿主组合根工厂：装配内核各注册表、会话、存储适配器以及双侧对称隔离的方式 A / 方式 B 插件体系。
  */
 export class AppHost {
   create(options: AppHostOptions = {}): AssembledApp {
@@ -74,12 +74,11 @@ export class AppHost {
 
     if (!options.disableOptionalPlugins) {
       if (options.configPath !== undefined) {
+        const { PluginLoader } = require("./PluginLoader") as typeof import("./PluginLoader");
         new PluginLoader().loadFromConfig(options.configPath, pluginManager);
       } else {
-        // 仅方式 A 启动时按需加载 CodeAssembly
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        const { CodeAssembly } = require("./CodeAssembly") as { CodeAssembly: new () => { activateOptionalPlugins(m: PluginManager): void } };
-        new CodeAssembly().activateOptionalPlugins(pluginManager);
+        const { CodeAssembly } = require("./CodeAssembly") as typeof import("./CodeAssembly");
+        new CodeAssembly().activateOptionalPlugins(pluginManager, { pluginOptions: options.pluginOptions });
       }
     }
 

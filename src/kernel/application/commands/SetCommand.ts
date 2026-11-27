@@ -17,7 +17,7 @@ export class SetCommand extends EditCommand {
   private feedback(document: Document, fallbackValue?: string): string {
     const shape = document.find(this.id);
     const currentValue = this.attributes.read(document, this.id, this.attribute);
-    const shown = currentValue !== undefined ? JSON.stringify(currentValue) : (fallbackValue !== undefined ? JSON.stringify(fallbackValue) : "undefined");
+    const shown = currentValue !== undefined ? JSON.stringify(currentValue) : JSON.stringify(fallbackValue);
     return `${shape.label} updated: ${this.attribute}=${shown}`;
   }
 
@@ -27,6 +27,9 @@ export class SetCommand extends EditCommand {
   }
 
   protected override undoFeedback(document: Document): string {
+    if (this.attributes.isWriteOnlyHandled(document, this.id, this.attribute)) {
+      return `undone: ${document.find(this.id).label} ${this.attribute}`;
+    }
     return this.feedback(document);
   }
 }

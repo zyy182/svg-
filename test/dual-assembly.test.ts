@@ -105,23 +105,50 @@ test("Disabling optional plugins reproduces Phase 1 final tag output and expecte
   }
 });
 
-test("CLI refuses mutually exclusive --config and --no-plugins flags and isolates Method B from CodeAssembly", () => {
+test("CLI refuses mutually exclusive --config and --no-plugins flags, isolates Method A/B modules, and matches with options", () => {
   const conflict = runCliProcess(["--config", rootConfig, "--no-plugins"], "help\n", repoRoot);
   assert.equal(conflict.status, 1);
   assert.match(conflict.stderr, /^error: usage:/);
 
-  // 验证方式 B 启动进程时，Node require.cache 中未加载 CodeAssembly 与未启用的可选插件模块
-  const check = spawnSync(
+  // 验证方式 B 启动时未加载 CodeAssembly 及任何未启用可选插件
+  const checkB = spawnSync(
     process.execPath,
     [
       "-e",
       `const { AppHost } = require("./dist/src/host/AppHost");
        new AppHost().create({ configPath: "./doc/transcript/plugins.empty.json" });
        const loaded = Object.keys(require.cache);
-       const leaked = loaded.filter(k => k.includes("CodeAssembly") || k.includes("shape-box") || k.includes("tree-star"));
+       const leaked = loaded.filter(k => /CodeAssembly|shape-box|tree-star|command-stats|command-dir/.test(k));
        if (leaked.length) { console.error(leaked); process.exit(2); }`,
     ],
     { cwd: repoRoot, encoding: "utf8" },
   );
-  assert.equal(check.status, 0, `Method B leaked optional modules: ${check.stderr}`);
+  assert.equal(checkB.status, 0, `Method B leaked optional modules: ${checkB.stderr}`);
+
+  // 验证方式 A 与方式 B 在传入相同 options（box fill）时输出逐字节一致
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "svg-dual-opts-"));
+  try {
+    const optsConfig = path.join(tmpDir, "opts.json");
+    fs.writeFileSync(optsConfig, JSON.stringify({
+      plugins: [
+        { module: path.join(repoRoot, "plugins/command-stats") },
+        { module: path.join(repoRoot, "plugins/command-dir") },
+        { module: path.join(repoRoot, "plugins/shape-box"), options: { fill: "#4a90d9" } },
+        { module: path.join(repoRoot, "plugins/tree-star") },
+      ],
+    }));
+    const { AppHost } = require(path.join(repoRoot, "dist/src/host/AppHost")) as typeof import("../src/host/AppHost");
+    const appA = new AppHost().create({
+      workingDirectory: tmpDir,
+      pluginOptions: { "@svgframe/plugin-shape-box": { fill: "#4a90d9" } },
+    });
+    const appB = new AppHost().create({ workingDirectory: tmpDir, configPath: optsConfig });
+    const cmds = ['init 800 600', 'create box b1 10 20 100 50 "带选项"', 'tree', 'stats'];
+    const outA = cmds.map(c => appA.cli.execute(c)).join("\n");
+    const outB = cmds.map(c => appB.cli.execute(c)).join("\n");
+    assert.equal(outA, outB);
+    assert.match(outA, /fill=#4a90d9/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

@@ -134,6 +134,19 @@ export abstract class Shape {
     return this.appearance.get(key);
   }
 
+  /** 公开不可变自有属性快照（几何、外观、元数据、变换与自身文本），不包含子元素。 */
+  ownAttributes(): ReadonlyMap<string, string> {
+    const entries = new Map<string, string>([
+      ...[...this.geometry].map(([key, value]): [string, string] => [key, String(value)]),
+      ...this.appearance,
+      ...this.metadata,
+    ]);
+    if (this.transform) entries.set("transform", this.transform.toSvg());
+    const textContent = this.asContainer() ? "" : this.contentSvg();
+    if (textContent) entries.set("#text", textContent);
+    return entries;
+  }
+
   private static relativeWeight(value: string, inherited: number): number {
     if (value === "normal") return 400;
     if (value === "bold") return 700;
@@ -159,26 +172,6 @@ export abstract class Shape {
   }
 
   protected contentSvg(): string { return ""; }
-
-  /** 用于节点级变更检测的自有内容签名（容器子类覆写为空，不混入子节点内容）。 */
-  protected ownContentSignature(): string { return this.contentSvg(); }
-
-  /** 返回节点自身状态的规范签名，供树状态装饰器等扩展在不破坏封装的前提下检测变化。 */
-  ownSignature(): string {
-    const attrs = new Map<string, string>([
-      ["type", this.type],
-      ["id", this.id],
-      ["parent", this.parent?.label ?? ""],
-      ...[...this.geometry].map(([key, value]): [string, string] => [`g:${key}`, String(value)]),
-      ...[...this.appearance].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-        .map(([key, value]): [string, string] => [`a:${key}`, value]),
-      ...[...this.metadata].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-        .map(([key, value]): [string, string] => [`m:${key}`, value]),
-    ]);
-    if (this.transform) attrs.set("transform", this.transform.toSvg());
-    attrs.set("content", this.ownContentSignature());
-    return JSON.stringify([...attrs]);
-  }
 
   toSvg(): string {
     const attrs = new Map<string, string>([

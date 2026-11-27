@@ -5,7 +5,7 @@ import type { DirectoryEntry, DirectoryEntryKind, DirectoryReader } from "./Dire
 
 /**
  * 目录查看命令（Adapter 模式的 Client）：
- * 仅依赖 DirectoryReader 端口列出当前工作目录的直接子项，不依赖 SVG 文档，不影响会话与撤销历史。
+ * 仅依赖 DirectoryReader 端口列出当前工作目录的直接子项，不依赖 node:fs 或 SVG 文档，不影响会话与撤销历史。
  */
 export class DirCommand extends SessionCommand {
   private static readonly kindOrder: Readonly<Record<DirectoryEntryKind, number>> = {
@@ -34,11 +34,12 @@ export class DirCommand extends SessionCommand {
     let raw: readonly DirectoryEntry[];
     try {
       raw = this.reader.readEntries(this.dirPath);
-    } catch (error) {
-      if (error instanceof EditorError && error.message.startsWith("cannot read directory:")) throw error;
+    } catch {
+      // 统一所有适配器与测试替身的异常输出格式为规范的 cannot read directory: <path>
       throw new EditorError(`cannot read directory: ${this.dirPath}`);
     }
 
+    // 防御性过滤：即使自定义测试替身返回 "." 或 ".." 也不展示
     const visible = raw.filter(entry => entry.name !== "." && entry.name !== "..");
     if (visible.length === 0) return "(empty directory)";
 
