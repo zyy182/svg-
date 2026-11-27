@@ -6,9 +6,12 @@ skinparam packageStyle rectangle
 package "Host & Assembly (src/host + src/main.ts)" {
   component "main.ts\n(CLI Entry)" as Main
   component "AppHost\n(Composition Root)" as AppHost
-  component "CodeAssembly\n(Method A)" as CodeAsm
-  component "PluginLoader\n(Method B: plugins.config.json)" as Loader
+  component "BuiltinAssembly\n(Builtin Shapes Only)" as BuiltinAsm
+  component "CodeAssembly\n(Method A, Lazy)" as CodeAsm
+  component "PluginLoader\n(Method B, Lazy)" as Loader
+  component "PackageManifestReader\n(Shared Manifest Validator)" as Manifest
   component "PluginManager\n(Staged Validation & Rollback)" as Manager
+  component "StagedPluginContext" as Staged
 }
 
 package "Kernel (src/kernel) — Stable Core, Zero Concrete Plugin Imports" {
@@ -17,6 +20,8 @@ package "Kernel (src/kernel) — Stable Core, Zero Concrete Plugin Imports" {
     interface CommandProvider
     interface TreeDecorator
     interface AttributeHandler
+    interface "PluginContext / SessionEvent" as PluginApi
+    interface "ReadonlyShapeView / ReadonlyDocumentView" as ReadonlyApi
     component ShapeRegistry
     component AttributeHandlerRegistry
     component TreeDecoratorRegistry
@@ -29,7 +34,7 @@ package "Kernel (src/kernel) — Stable Core, Zero Concrete Plugin Imports" {
   package "application" {
     component "DocumentSession\n(SessionEvent Bus)" as Session
     component "Command / EditCommand / History" as CmdBase
-    component "Builtin Commands" as BuiltinCmds
+    component "Builtin Commands (20)" as BuiltinCmds
   }
   package "cli" {
     component Cli
@@ -51,11 +56,18 @@ package "Plugins (plugins/*) — Independent Packages" {
 }
 
 Main --> AppHost
-AppHost --> CodeAsm
-AppHost --> Loader
+AppHost --> BuiltinAsm
+AppHost ..> CodeAsm : lazy (Method A)
+AppHost ..> Loader : lazy (Method B)
 AppHost --> Manager
+AppHost --> BuiltinCommandRegistrar
+BuiltinAsm --> Manifest
+CodeAsm --> Manifest
+Loader --> Manifest
+BuiltinAsm --> Manager
 CodeAsm --> Manager
 Loader --> Manager
+Manager --> Staged
 Manager --> ShapeRegistry
 Manager --> CommandRegistry
 Manager --> TreeDecoratorRegistry
@@ -65,7 +77,9 @@ Manager --> Session
 Cli --> CommandRegistry
 Cli --> Session
 CommandRegistry --> CommandProvider
+BuiltinCommandRegistrar --> BuiltinCmds
 BuiltinCommandRegistrar ..> CommandRegistry
+BuiltinCmds --> Session
 BuiltinCmds --> Domain
 BuiltinCmds --> ShapeRegistry
 BuiltinCmds --> AttributeHandlerRegistry
@@ -74,6 +88,7 @@ SvgFileStore --> SvgCodec
 SvgCodec --> ShapeRegistry
 ShapeRegistry --> ShapeProvider
 AttributeHandlerRegistry --> AttributeHandler
+AttributeHandlerRegistry --> ReadonlyApi
 TreeDecoratorRegistry --> TreeDecorator
 TreeRenderer --> TreeDecoratorRegistry
 
@@ -84,7 +99,7 @@ PBox ..|> ShapeProvider
 PBox ..|> AttributeHandler
 PBox ..|> TreeDecorator
 PStar ..|> TreeDecorator
-PStar ..> Session : subscribes SessionEvent
+PStar ..> PluginApi : subscribes SessionEvent
 
 note bottom of Loader
 Dynamic module resolution only;

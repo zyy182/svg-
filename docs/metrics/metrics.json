@@ -3,7 +3,7 @@
     "baselineTag": "final",
     "baselineCommit": "0c307b2",
     "targetRef": "HEAD",
-    "targetCommit": "b433d6b"
+    "targetCommit": "647463a"
   },
   "cli": {
     "baseline": {
@@ -38,42 +38,42 @@
       "byCategory": {
         "内核": {
           "files": 51,
-          "lines": 2145,
-          "nonEmptyLines": 1931,
-          "complexity": 681
+          "lines": 2226,
+          "nonEmptyLines": 2008,
+          "complexity": 697
         },
         "装配处": {
-          "files": 7,
-          "lines": 828,
-          "nonEmptyLines": 753,
-          "complexity": 233
+          "files": 8,
+          "lines": 763,
+          "nonEmptyLines": 688,
+          "complexity": 199
         },
         "插件": {
           "files": 33,
-          "lines": 833,
-          "nonEmptyLines": 738,
-          "complexity": 218
+          "lines": 876,
+          "nonEmptyLines": 779,
+          "complexity": 229
         }
       },
       "total": {
-        "files": 91,
-        "lines": 3806,
-        "nonEmptyLines": 3422,
-        "complexity": 1132
+        "files": 92,
+        "lines": 3865,
+        "nonEmptyLines": 3475,
+        "complexity": 1125
       }
     },
     "delta": {
-      "files": 44,
-      "lines": 2526,
-      "nonEmptyLines": 2212,
-      "complexity": 564
+      "files": 45,
+      "lines": 2585,
+      "nonEmptyLines": 2265,
+      "complexity": 557
     }
   },
   "vscodeExtension": {
     "files": 5,
-    "lines": 406,
-    "nonEmptyLines": 363,
-    "complexity": 97
+    "lines": 443,
+    "nonEmptyLines": 394,
+    "complexity": 116
   },
   "files": [
     {
@@ -220,11 +220,11 @@
       "file": "plugins/command-dir/src/DirCommand.ts",
       "category": "插件",
       "responsibility": "Adapter 模式 Client：dir 命令排序与格式化实现",
-      "lines": 53,
-      "nonEmptyLines": 46,
+      "lines": 54,
+      "nonEmptyLines": 47,
       "functions": 5,
-      "decisions": 8,
-      "complexity": 13
+      "decisions": 6,
+      "complexity": 11
     },
     {
       "file": "plugins/command-dir/src/DirCommandProvider.ts",
@@ -260,11 +260,11 @@
       "file": "plugins/command-dir/src/NodeFsDirectoryAdapter.ts",
       "category": "插件",
       "responsibility": "Adapter 模式 Adapter：适配 Node.js fs.readdirSync",
-      "lines": 32,
-      "nonEmptyLines": 29,
-      "functions": 2,
-      "decisions": 7,
-      "complexity": 9
+      "lines": 35,
+      "nonEmptyLines": 31,
+      "functions": 4,
+      "decisions": 8,
+      "complexity": 12
     },
     {
       "file": "plugins/command-dir/src/index.ts",
@@ -320,21 +320,21 @@
       "file": "plugins/shape-box/src/BoxAttributeHandler.ts",
       "category": "插件",
       "responsibility": "box 领域属性处理器（fill 传播与 label 文本改写）",
-      "lines": 32,
-      "nonEmptyLines": 28,
+      "lines": 40,
+      "nonEmptyLines": 36,
       "functions": 4,
-      "decisions": 6,
-      "complexity": 10
+      "decisions": 7,
+      "complexity": 11
     },
     {
       "file": "plugins/shape-box/src/BoxPlugin.ts",
       "category": "插件",
       "responsibility": "box 插件入口类（支持 options.fill 缺省填充）",
-      "lines": 16,
-      "nonEmptyLines": 15,
+      "lines": 25,
+      "nonEmptyLines": 24,
       "functions": 1,
-      "decisions": 2,
-      "complexity": 3
+      "decisions": 3,
+      "complexity": 4
     },
     {
       "file": "plugins/shape-box/src/BoxShape.ts",
@@ -380,11 +380,11 @@
       "file": "plugins/tree-star/src/ModifiedStarDecorator.ts",
       "category": "插件",
       "responsibility": "modified-star 树装饰器与实例私有 dirty 状态机",
-      "lines": 66,
-      "nonEmptyLines": 60,
-      "functions": 13,
-      "decisions": 8,
-      "complexity": 21
+      "lines": 88,
+      "nonEmptyLines": 81,
+      "functions": 9,
+      "decisions": 20,
+      "complexity": 29
     },
     {
       "file": "plugins/tree-star/src/TreeStarPlugin.ts",
@@ -410,8 +410,8 @@
       "file": "src/host/AppHost.ts",
       "category": "装配处",
       "responsibility": "宿主组合根工厂，隔离方式 A/B 与内置装配",
-      "lines": 99,
-      "nonEmptyLines": 90,
+      "lines": 98,
+      "nonEmptyLines": 89,
       "functions": 2,
       "decisions": 4,
       "complexity": 6
@@ -420,41 +420,51 @@
       "file": "src/host/BuiltinAssembly.ts",
       "category": "装配处",
       "responsibility": "内置六类图形插件独立装配器（不依赖可选插件）",
-      "lines": 52,
-      "nonEmptyLines": 48,
-      "functions": 4,
-      "decisions": 4,
-      "complexity": 8
-    },
-    {
-      "file": "src/host/CodeAssembly.ts",
-      "category": "装配处",
-      "responsibility": "方式 A 唯一顶层可选插件代码装配入口",
-      "lines": 21,
-      "nonEmptyLines": 19,
+      "lines": 20,
+      "nonEmptyLines": 18,
       "functions": 1,
       "decisions": 0,
       "complexity": 1
     },
     {
+      "file": "src/host/CodeAssembly.ts",
+      "category": "装配处",
+      "responsibility": "方式 A 唯一顶层可选插件代码装配入口",
+      "lines": 38,
+      "nonEmptyLines": 35,
+      "functions": 1,
+      "decisions": 2,
+      "complexity": 3
+    },
+    {
+      "file": "src/host/PackageManifestReader.ts",
+      "category": "装配处",
+      "responsibility": "统一插件 package.json 与 contributes 读取校验器",
+      "lines": 88,
+      "nonEmptyLines": 81,
+      "functions": 5,
+      "decisions": 22,
+      "complexity": 27
+    },
+    {
       "file": "src/host/PluginLoader.ts",
       "category": "装配处",
       "responsibility": "方式 B 配置驱动动态插件加载器与四类故障处理",
-      "lines": 293,
-      "nonEmptyLines": 267,
+      "lines": 214,
+      "nonEmptyLines": 190,
       "functions": 11,
-      "decisions": 74,
-      "complexity": 85
+      "decisions": 57,
+      "complexity": 68
     },
     {
       "file": "src/host/PluginManager.ts",
       "category": "装配处",
       "responsibility": "统一插件激活、契约校验、清单核对、防重与回滚管理器",
-      "lines": 238,
-      "nonEmptyLines": 216,
-      "functions": 23,
-      "decisions": 75,
-      "complexity": 98
+      "lines": 180,
+      "nonEmptyLines": 162,
+      "functions": 21,
+      "decisions": 38,
+      "complexity": 59
     },
     {
       "file": "src/host/StagedPluginContext.ts",
@@ -510,8 +520,8 @@
       "file": "src/kernel/application/EditCommand.ts",
       "category": "内核",
       "responsibility": "基于文档 Memento 副本的原子编辑命令基类",
-      "lines": 47,
-      "nonEmptyLines": 42,
+      "lines": 48,
+      "nonEmptyLines": 43,
       "functions": 7,
       "decisions": 2,
       "complexity": 9
@@ -680,8 +690,8 @@
       "file": "src/kernel/application/commands/SetCommand.ts",
       "category": "内核",
       "responsibility": "内置命令实现：SetCommand",
-      "lines": 32,
-      "nonEmptyLines": 28,
+      "lines": 35,
+      "nonEmptyLines": 31,
       "functions": 4,
       "decisions": 2,
       "complexity": 6
@@ -790,11 +800,11 @@
       "file": "src/kernel/domain/CompositeShape.ts",
       "category": "内核",
       "responsibility": "复合容器图形抽象基类与移除/解组不变量钩子",
-      "lines": 82,
-      "nonEmptyLines": 69,
-      "functions": 20,
+      "lines": 81,
+      "nonEmptyLines": 68,
+      "functions": 19,
       "decisions": 11,
-      "complexity": 31
+      "complexity": 30
     },
     {
       "file": "src/kernel/domain/Document.ts",
@@ -820,11 +830,11 @@
       "file": "src/kernel/domain/Shape.ts",
       "category": "内核",
       "responsibility": "图形领域抽象基类、封装状态与自有状态签名",
-      "lines": 202,
-      "nonEmptyLines": 174,
-      "functions": 45,
-      "decisions": 56,
-      "complexity": 101
+      "lines": 195,
+      "nonEmptyLines": 168,
+      "functions": 40,
+      "decisions": 53,
+      "complexity": 93
     },
     {
       "file": "src/kernel/domain/ShapeContainer.ts",
@@ -850,8 +860,8 @@
       "file": "src/kernel/extension/AttributeHandler.ts",
       "category": "内核",
       "responsibility": "AttributeHandler 扩展点接口与只读文档视图定义",
-      "lines": 39,
-      "nonEmptyLines": 36,
+      "lines": 58,
+      "nonEmptyLines": 53,
       "functions": 0,
       "decisions": 0,
       "complexity": 1
@@ -860,11 +870,11 @@
       "file": "src/kernel/extension/AttributeHandlerRegistry.ts",
       "category": "内核",
       "responsibility": "属性处理器注册表、优先级裁决与重入保护",
-      "lines": 149,
-      "nonEmptyLines": 135,
-      "functions": 21,
-      "decisions": 33,
-      "complexity": 54
+      "lines": 178,
+      "nonEmptyLines": 162,
+      "functions": 26,
+      "decisions": 35,
+      "complexity": 61
     },
     {
       "file": "src/kernel/extension/CommandProvider.ts",
@@ -910,11 +920,11 @@
       "file": "src/kernel/extension/ShapeRegistry.ts",
       "category": "内核",
       "responsibility": "图形扩展点注册表、默认容器工厂与平局冲突裁决",
-      "lines": 93,
-      "nonEmptyLines": 83,
-      "functions": 15,
-      "decisions": 23,
-      "complexity": 38
+      "lines": 130,
+      "nonEmptyLines": 119,
+      "functions": 18,
+      "decisions": 38,
+      "complexity": 56
     },
     {
       "file": "src/kernel/extension/TreeDecorator.ts",
@@ -1010,31 +1020,31 @@
       "file": "vscode-extension/src/SvgFileDecorationProvider.ts",
       "category": "vscode-extension",
       "responsibility": "实现 FileDecorationProvider，为 .svg 附加 [] 标记",
-      "lines": 45,
-      "nonEmptyLines": 38,
+      "lines": 47,
+      "nonEmptyLines": 40,
       "functions": 4,
-      "decisions": 5,
-      "complexity": 9
+      "decisions": 7,
+      "complexity": 11
     },
     {
       "file": "vscode-extension/src/SvgOutlineParser.ts",
       "category": "vscode-extension",
       "responsibility": "带精确行列定位与 XML 容错的 SVG 大纲解析器",
-      "lines": 273,
-      "nonEmptyLines": 245,
-      "functions": 9,
-      "decisions": 67,
-      "complexity": 76
+      "lines": 300,
+      "nonEmptyLines": 266,
+      "functions": 16,
+      "decisions": 75,
+      "complexity": 91
     },
     {
       "file": "vscode-extension/src/extension.ts",
       "category": "vscode-extension",
       "responsibility": "VSCode 扩展激活入口，注册文件装饰与大纲提供者",
-      "lines": 34,
-      "nonEmptyLines": 29,
-      "functions": 4,
+      "lines": 42,
+      "nonEmptyLines": 37,
+      "functions": 6,
       "decisions": 0,
-      "complexity": 4
+      "complexity": 6
     }
   ]
 }
